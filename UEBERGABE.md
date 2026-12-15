@@ -81,3 +81,15 @@ Regeln von Google, die der Code einhält:
 Ertrag: Google liefert den Gleichstrom-Ertrag je Modul (mit Verschattung und Wetter vor Ort). Wir ziehen 15 % für
 Wechselrichter und Leitungen ab und rechnen auf unser 430-Watt-Modul um.
 Datei: src/lib/googleSolar.js, Ansicht: src/components/pv/RoofAuto.jsx.
+
+### Eingerichteter Stand (Google Cloud und Vercel)
+
+- Google-Cloud-Projekt: `pv-trust-rechner-21934` („PV-Trust Rechner“), mit Rechnungskonto verknüpft.
+- Aktiviert: Solar API und Map Tiles API.
+- Schlüssel „PV-Trust Rechner Browser“: nur für diese zwei APIs und nur für
+  `pv-trust-rechner-30.vercel.app`, die zwei Vercel-Vorschauadressen und `localhost:5173`.
+  Eigene Domain später in der Cloud Console unter APIs & Dienste → Anmeldedaten ergänzen.
+- Limits: höchstens 10 Dachabfragen pro Minute (ein Tageslimit bietet die Solar API nicht),
+  höchstens 3.000 Satellitenkacheln pro Tag.
+- Vercel-Variablen: `VITE_BASE44_APP_ID`, `VITE_BASE44_APP_BASE_URL`, `VITE_GOOGLE_MAPS_API_KEY`.
+  Nach jeder Änderung an Variablen in Vercel neu bauen (Redeploy).
