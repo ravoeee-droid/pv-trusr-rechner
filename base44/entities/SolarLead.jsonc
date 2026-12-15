@@ -9,6 +9,7 @@
     "address": { "type": "string", "title": "Adresse" },
     "lat": { "type": "number", "title": "Breitengrad" },
     "lng": { "type": "number", "title": "Längengrad" },
+    "roof_source": { "type": "string", "enum": ["google_solar", "manual"], "title": "Dachvermessung (automatisch oder eingezeichnet)" },
     "roof_faces": { "type": "string", "title": "Dachflächen (JSON mit Eckpunkten, Neigung, Richtung, Modulen)" },
     "roof_area_m2": { "type": "number", "title": "Dachfläche gesamt (m²)" },
     "roof_segments": { "type": "number", "title": "Anzahl Dachflächen" },

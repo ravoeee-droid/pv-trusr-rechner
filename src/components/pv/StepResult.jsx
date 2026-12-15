@@ -8,6 +8,7 @@ import { MODULE, SETBACK_M } from '@/lib/roofGeometry';
 import { Num, Range, stepMotion } from './ui';
 import SavingsChart from './SavingsChart';
 import { ESRI_URL, ESRI_ATTR, MODULE_STYLE } from './StepRoof';
+import { useGoogleTiles, GoogleTileLayer } from './RoofAuto';
 import { References, Reviews, GoogleBadge } from './trust';
 import confetti from 'canvas-confetti';
 
@@ -28,14 +29,15 @@ function useCelebrate() {
 function FitFaces({ faces }) {
   const map = useMap();
   useEffect(() => {
-    const pts = faces.filter((f) => !f.manual).flatMap((f) => f.points);
+    const pts = faces.filter((f) => !f.manual).flatMap((f) => (f.auto ? f.modules.flat() : f.points));
     if (pts.length >= 3) map.fitBounds(L.latLngBounds(pts).pad(0.35), { maxZoom: 20 });
   }, [map, faces]);
   return null;
 }
 
-function RoofPreview({ data, faces, pkg }) {
+function RoofPreview({ data, faces, pkg, auto }) {
   const drawn = faces.filter((f) => f.closed && !f.manual);
+  const tiles = useGoogleTiles(auto ? [data.lat, data.lng] : null);
   return (
     <div className="pv-res-map">
       <MapContainer
@@ -50,9 +52,9 @@ function RoofPreview({ data, faces, pkg }) {
         keyboard={false}
         attributionControl
       >
-        <TileLayer url={ESRI_URL} attribution={ESRI_ATTR} maxNativeZoom={19} maxZoom={21} />
+        {auto ? <GoogleTileLayer tiles={tiles} /> : <TileLayer url={ESRI_URL} attribution={ESRI_ATTR} maxNativeZoom={19} maxZoom={21} />}
         <FitFaces faces={faces} />
-        {drawn.map((f) => (
+        {drawn.filter((f) => !f.auto).map((f) => (
           <Polygon key={f.id} positions={f.points} pathOptions={{ color: '#ffb02e', weight: 2, fillOpacity: 0.06, interactive: false }} />
         ))}
         {drawn.flatMap((f) => f.modules.slice(0, pkg.shown[f.id] || 0).map((m, i) => (
@@ -64,7 +66,7 @@ function RoofPreview({ data, faces, pkg }) {
   );
 }
 
-export default function StepResult({ data, faces, packages, selectedId, onSelect, usage, setUsage, growth, setGrowth, onNext }) {
+export default function StepResult({ data, faces, auto, packages, selectedId, onSelect, usage, setUsage, growth, setGrowth, onNext }) {
   const pkg = packages.find((p) => p.id === selectedId) || packages[0];
   const r = pkg.calc;
   useCelebrate();
@@ -73,7 +75,8 @@ export default function StepResult({ data, faces, packages, selectedId, onSelect
   const rows = [
     ['Modul', `${MODULE.wattPeak} Watt, ${MODULE.heightM} × ${MODULE.widthM} m`],
     ['Randabstand auf dem Dach', `${fmt.int(SETBACK_M * 100)} cm`],
-    ['Ertrag', 'nach Breitengrad, Ausrichtung und Neigung jeder Dachfläche'],
+    ['Ertrag', auto ? 'aus Googles Solardaten je Modul, inklusive Verschattung, abzüglich 15 % Wechselrichter- und Leitungsverluste' : 'nach Breitengrad, Ausrichtung und Neigung jeder Dachfläche'],
+    ['Dachvermessung', auto ? 'automatisch aus Luftbild und 3D-Daten (Google Solar API)' : 'von dir eingezeichnet'],
     ['Preis Photovoltaik', `${fmt.int(ASSUMPTIONS.pvBase)} € + ${fmt.int(ASSUMPTIONS.pvPerKwp)} € je kWp, ohne MwSt.`],
     ['Preis Speicher', `${fmt.int(ASSUMPTIONS.batteryBase)} € + ${fmt.int(ASSUMPTIONS.batteryPerKwh)} € je kWh`],
     ['Einspeisevergütung', `${fmt.one(ASSUMPTIONS.feedIn * 100)} ct/kWh bis 10 kWp, ${fmt.one(ASSUMPTIONS.feedInAbove10 * 100)} ct darüber, 25 Jahre gleich`],
@@ -93,7 +96,7 @@ export default function StepResult({ data, faces, packages, selectedId, onSelect
       </div>
 
       <div className="pv-res-hero">
-        <RoofPreview data={data} faces={faces} pkg={pkg} />
+        <RoofPreview data={data} faces={faces} pkg={pkg} auto={auto} />
         <div className="pv-res-main">
           <div className="k">Ersparnis im ersten Jahr · {pkg.name}</div>
           <div className="big pv-grad-sun"><Num value={r.year1} format={fmt.eur} /></div>

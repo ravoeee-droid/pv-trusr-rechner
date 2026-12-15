@@ -3,9 +3,10 @@ import { motion } from 'framer-motion';
 import { MapContainer, TileLayer, Polygon, Polyline, Marker, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Undo2, Plus, Trash2, Info, PenLine, X } from 'lucide-react';
-import { southmostEdgeIndex } from '@/lib/roofGeometry';
-import { deriveFace, totals, fetchRoofSegments, matchSegment, DIRECTION_OPTIONS } from '@/lib/roofModel';
+import { Undo2, Plus, Trash2, Info, PenLine, X, Sparkles, MousePointerClick } from 'lucide-react';
+import { southmostEdgeIndex, makeProjection } from '@/lib/roofGeometry';
+import { deriveFace, totals, DIRECTION_OPTIONS } from '@/lib/roofModel';
+import RoofAuto from './RoofAuto';
 import { fmt } from '@/lib/savings';
 import { MAX_MODULES, MAX_KWP } from '@/lib/packages';
 import { Num, Range, stepMotion } from './ui';
@@ -13,7 +14,8 @@ import { Num, Range, stepMotion } from './ui';
 export const ESRI_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 export const ESRI_ATTR = 'Bild: Esri, Maxar, Earthstar Geographics';
 
-const vIcon = (cls) => L.divIcon({ className: '', html: `<div class="pv-vertex ${cls}"></div>`, iconSize: [24, 24], iconAnchor: [12, 12] });
+// 44 px touch target around a small visible dot
+const vIcon = (cls) => L.divIcon({ className: '', html: `<div class="pv-vhit"><div class="pv-vertex ${cls}"></div></div>`, iconSize: [44, 44], iconAnchor: [22, 22] });
 const ICON_POINT = vIcon('');
 const ICON_FIRST = vIcon('first');
 const ICON_EDIT = vIcon('edit');
@@ -23,6 +25,46 @@ export const MODULE_STYLE = { color: '#a9c4ff', weight: 0.7, fillColor: '#2047b8
 
 let nextId = 1;
 const newFace = () => ({ id: `f${Date.now()}${nextId++}`, points: [], eave: 0, pitch: 35, closed: false });
+
+const coarsePointer = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+
+/**
+ * A 10 × 5 m rectangle just south of the address point (about one side of a gable roof),
+ * ready to be dragged onto the roof edges. Much easier on a phone than tapping corners.
+ */
+function presetFace(lat, lng) {
+  const proj = makeProjection([[lat, lng]]);
+  const pts = [[-5, -5], [5, -5], [5, 0], [-5, 0]].map((xy) => proj.toLatLng(xy));
+  return { id: `f${Date.now()}${nextId++}`, points: pts, eave: southmostEdgeIndex(pts), pitch: 35, closed: true, preset: true };
+}
+
+/** Chooses automatic measurement or manual drawing. */
+export default function StepRoof(props) {
+  const { solar, roofMode, setRoofMode } = props;
+  if (roofMode !== 'manual' && (solar.status === 'loading' || solar.status === 'ok')) {
+    return (
+      <RoofAuto
+        key="auto"
+        data={props.data}
+        solar={solar}
+        segments={props.segments}
+        enabled={props.enabled}
+        setEnabled={props.setEnabled}
+        faces={props.autoFaces}
+        onManual={() => setRoofMode('manual')}
+        onNext={props.onNext}
+      />
+    );
+  }
+  return (
+    <RoofManual
+      key="manual"
+      {...props}
+      notice={solar.status === 'none' || solar.status === 'error' ? solar.status : null}
+      onAuto={solar.status === 'ok' ? () => setRoofMode('auto') : null}
+    />
+  );
+}
 
 function ClickCatcher({ onClick }) {
   useMapEvents({ click: (e) => onClick([e.latlng.lat, e.latlng.lng]) });
@@ -44,15 +86,14 @@ function InitialView({ lat, lng, faces }) {
 
 const PITCH_PRESETS = [[0, 'Flach'], [15, '15°'], [25, '25°'], [35, '35°'], [45, '45°']];
 
-export default function StepRoof({ data, faces, setFaces, baseYield, onNext }) {
+function RoofManual({ data, faces, setFaces, baseYield, onNext, notice, onAuto }) {
   const [activeId, setActiveId] = useState(null);
-  const [segments, setSegments] = useState([]);
   const [manualOpen, setManualOpen] = useState(false);
 
   // start drawing right away
   useEffect(() => {
     if (!faces.length) {
-      const f = newFace();
+      const f = coarsePointer() ? presetFace(data.lat, data.lng) : newFace();
       setFaces([f]);
       setActiveId(f.id);
     } else if (!activeId) {
@@ -60,12 +101,6 @@ export default function StepRoof({ data, faces, setFaces, baseYield, onNext }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    let alive = true;
-    fetchRoofSegments(data.lat, data.lng).then((s) => alive && setSegments(s));
-    return () => { alive = false; };
-  }, [data.lat, data.lng]);
 
   const derived = useMemo(() => faces.map((f) => deriveFace(f, baseYield)), [faces, baseYield]);
   const sum = totals(derived);
@@ -81,12 +116,7 @@ export default function StepRoof({ data, faces, setFaces, baseYield, onNext }) {
 
   const closeFace = () => {
     if (!active || active.points.length < 3) return;
-    const seg = matchSegment(segments, active.points);
-    update(active.id, (f) => ({
-      closed: true,
-      eave: southmostEdgeIndex(f.points),
-      ...(seg ? { pitch: Math.min(60, seg.pitch), pitchSource: 'google' } : {}),
-    }));
+    update(active.id, (f) => ({ closed: true, eave: southmostEdgeIndex(f.points) }));
   };
 
   const undo = () => {
@@ -118,6 +148,13 @@ export default function StepRoof({ data, faces, setFaces, baseYield, onNext }) {
     setActiveId(rest.length ? rest[rest.length - 1].id : null);
   };
 
+  // replace the ready-made rectangle with free drawing
+  const drawCorners = () => {
+    const f = newFace();
+    setFaces((fs) => [...fs.filter((x) => x.id !== active?.id), f]);
+    setActiveId(f.id);
+  };
+
   const addManual = () => {
     const f = { id: `m${Date.now()}`, manual: true, area: 40, dir: 'S', pitch: 35, closed: true };
     setFaces((fs) => [...fs.filter((x) => x.closed || x.manual), f]);
@@ -130,6 +167,8 @@ export default function StepRoof({ data, faces, setFaces, baseYield, onNext }) {
   if (drawing) {
     const n = active.points.length;
     pill = n === 0 ? 'Tippe auf die erste Ecke deiner Dachfläche' : n < 3 ? 'Jetzt die nächste Ecke antippen' : 'Weitere Ecke oder den ersten Punkt antippen';
+  } else if (active && active.preset) {
+    pill = 'Zieh die Punkte auf die Dachecken';
   } else if (active && !active.manual) {
     pill = 'Tippe auf die untere Dachkante (Traufe)';
   }
@@ -141,7 +180,21 @@ export default function StepRoof({ data, faces, setFaces, baseYield, onNext }) {
       <div className="pv-head">
         <p className="pv-eyebrow">Schritt 2 · Dein Dach</p>
         <h2>Zeichne deine Dachfläche ein.</h2>
-        <p>Tippe die Ecken der Dachseite an, auf die Module sollen. Wir legen sie mit 40 cm Randabstand auf und zählen, wie viele passen.</p>
+        <p>{active?.preset
+          ? 'Zieh die Ecken des Rechtecks auf die Ränder der Dachseite, auf die Module sollen. Wir legen sie mit 40 cm Randabstand auf.'
+          : 'Tippe die Ecken der Dachseite an, auf die Module sollen. Wir legen sie mit 40 cm Randabstand auf und zählen, wie viele passen.'}</p>
+        {notice && (
+          <div className="pv-note" style={{ marginTop: 14 }}><Info size={16} aria-hidden="true" />
+            {notice === 'none'
+              ? 'Für dieses Haus gibt es noch keine automatischen Messdaten. Einzeichnen dauert nur einen Moment.'
+              : 'Die automatische Vermessung ist gerade nicht erreichbar. Einzeichnen dauert nur einen Moment.'}
+          </div>
+        )}
+        {onAuto && (
+          <button type="button" className="pv-link" onClick={onAuto} style={{ marginTop: 6 }}>
+            <Sparkles size={15} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: 6 }} />Zurück zur automatischen Vermessung
+          </button>
+        )}
       </div>
 
       <div className="pv-roof">
@@ -165,7 +218,7 @@ export default function StepRoof({ data, faces, setFaces, baseYield, onNext }) {
                   selected={sel}
                   onSelect={() => !drawing && setActiveId(f.id)}
                   onEave={(i) => update(f.id, { eave: i })}
-                  onMove={(i, pt) => update(f.id, (x) => ({ points: x.points.map((p, j) => (j === i ? pt : p)), eave: Math.min(x.eave, n - 1) }))}
+                  onMove={(i, pt) => update(f.id, (x) => ({ points: x.points.map((p, j) => (j === i ? pt : p)), eave: Math.min(x.eave, n - 1), preset: false }))}
                 />
               );
             })}
@@ -204,7 +257,10 @@ export default function StepRoof({ data, faces, setFaces, baseYield, onNext }) {
             {drawing && closedOthers > 0 && (
               <button type="button" className="pv-ghost" onClick={cancelDrawing}><X size={16} aria-hidden="true" />Abbrechen</button>
             )}
-            {!drawing && (
+            {!drawing && active?.preset && (
+              <button type="button" className="pv-ghost" onClick={drawCorners}><MousePointerClick size={16} aria-hidden="true" />Ecken selbst setzen</button>
+            )}
+            {!drawing && !active?.preset && (
               <button type="button" className="pv-ghost" onClick={addFace}><Plus size={16} aria-hidden="true" />Weitere Dachfläche</button>
             )}
           </div>
@@ -266,16 +322,13 @@ export default function StepRoof({ data, faces, setFaces, baseYield, onNext }) {
                         </div>
                       )}
                       <div>
-                        <Range id={`pitch-${f.id}`} label="Dachneigung" display={f.pitch < 10 ? `${f.pitch}° · Flachdach` : `${f.pitch}°`} min={0} max={60} value={f.pitch} onChange={(v) => update(f.id, { pitch: v, pitchSource: null })} />
+                        <Range id={`pitch-${f.id}`} label="Dachneigung" display={f.pitch < 10 ? `${f.pitch}° · Flachdach` : `${f.pitch}°`} min={0} max={60} value={f.pitch} onChange={(v) => update(f.id, { pitch: v })} />
                         <div className="pv-chips" style={{ marginTop: 8 }}>
                           {PITCH_PRESETS.map(([v, l]) => (
-                            <button key={v} type="button" className="pv-chip" aria-pressed={f.pitch === v} onClick={() => update(f.id, { pitch: v, pitchSource: null })}>{l}</button>
+                            <button key={v} type="button" className="pv-chip" aria-pressed={f.pitch === v} onClick={() => update(f.id, { pitch: v })}>{l}</button>
                           ))}
                         </div>
                       </div>
-                      {f.pitchSource === 'google' && (
-                        <p className="pv-note"><Info size={16} aria-hidden="true" />Neigung aus Google-Solar-Messdaten für dieses Dach übernommen.</p>
-                      )}
                       {!f.manual && (
                         <p className="pv-note"><Info size={16} aria-hidden="true" />Die orange Linie ist die Traufe, die untere Dachkante. Stimmt die Richtung nicht, tippe im Bild auf die richtige Kante. Die weißen Punkte kannst du verschieben.</p>
                       )}

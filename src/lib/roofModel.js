@@ -5,7 +5,6 @@ import {
   compassLabel,
   layoutModules,
   orientationFactor,
-  makeProjection,
 } from './roofGeometry';
 
 export const FLAT_BELOW_DEG = 10;
@@ -68,42 +67,4 @@ export function totals(faces) {
     }),
     { count: 0, kwp: 0, kwh: 0, area: 0 },
   );
-}
-
-// Optional: Google Solar API gives measured pitch per roof segment.
-// Only used when VITE_GOOGLE_SOLAR_API_KEY is set; restrict that key to your domain.
-const SOLAR_KEY = import.meta.env.VITE_GOOGLE_SOLAR_API_KEY;
-
-export async function fetchRoofSegments(lat, lng) {
-  if (!SOLAR_KEY) return [];
-  try {
-    const url = `https://solar.googleapis.com/v1/buildingInsights:findClosest?location.latitude=${lat}&location.longitude=${lng}&requiredQuality=LOW&key=${SOLAR_KEY}`;
-    const res = await fetch(url);
-    if (!res.ok) return [];
-    const data = await res.json();
-    return (data.solarPotential?.roofSegmentStats || [])
-      .filter((s) => s.center && typeof s.pitchDegrees === 'number')
-      .map((s) => ({
-        center: [s.center.latitude, s.center.longitude],
-        pitch: Math.round(s.pitchDegrees),
-        azimuth: Math.round(s.azimuthDegrees || 0),
-        area: s.stats?.areaMeters2 || 0,
-      }));
-  } catch {
-    return [];
-  }
-}
-
-/** Segment whose centre lies closest to the centre of the drawn polygon (within 15 m). */
-export function matchSegment(segments, points) {
-  if (!segments.length || points.length < 3) return null;
-  const proj = makeProjection(points);
-  let best = null;
-  let bestD = 15;
-  for (const s of segments) {
-    const [x, y] = proj.toXY(s.center);
-    const d = Math.hypot(x, y);
-    if (d < bestD) { bestD = d; best = s; }
-  }
-  return best;
 }

@@ -26,7 +26,6 @@
 
 ## Vor dem Livegang prüfen
 - Preise in src/lib/savings.js (pvBase, pvPerKwp, Speicher, Einspeisevergütung) auf eure Konditionen setzen
-- Optional VITE_GOOGLE_SOLAR_API_KEY setzen (auf eure Domain beschränkt): dann wird die Dachneigung aus Google-Messdaten vorgeschlagen
 - Der früher im Code stehende Google-Key wurde entfernt. Bitte in der Google Cloud Console neu erzeugen/rotieren.
 
 ## Vertrauens-Elemente (neu)
@@ -50,3 +49,35 @@ Wo was erscheint:
 - vercel.json leitet `/api/apps` und `/api/app-logs` an **https://dashing-solar-trust-flow.base44.app** weiter, damit Anfragen in Base44 gespeichert werden.
   Hat eure Base44-App eine andere Adresse, diese beiden Zeilen anpassen.
 - Ohne diese Einstellungen läuft der Rechner trotzdem, nur das Absenden der Anfrage schlägt mit einer Fehlermeldung fehl.
+
+## Automatische Dachvermessung (Google Solar API)
+Nach der Adresse vermisst Google das Dach selbst: jede Dachfläche mit Neigung, Richtung und Verschattung, dazu die Position
+jedes Moduls und sein Jahresertrag. Der Kunde muss nichts zeichnen, er wählt nur Dachflächen an oder ab.
+Gibt es für ein Haus keine Daten, fällt der Rechner automatisch aufs Einzeichnen zurück. Auf dem Handy liegt dann ein fertiges
+Rechteck auf dem Haus, dessen Ecken man mit dem Finger auf die Dachkanten zieht.
+
+Einrichten (einmalig):
+1. In der Google Cloud Console ein Projekt mit Abrechnungskonto anlegen.
+2. „Solar API“ und „Map Tiles API“ aktivieren.
+3. Einen **neuen** API-Schlüssel anlegen (nicht den alten, der im Base44-Code stand):
+   - Anwendungsbeschränkung: Websites (HTTP-Referrer), z. B. `https://eure-domain.de/*` und die Vercel-Adresse
+   - API-Beschränkung: nur Solar API und Map Tiles API
+   - Unter „Kontingente“ ein Tageslimit setzen, z. B. 500 Solar-Abfragen pro Tag
+4. In Vercel die Umgebungsvariable `VITE_GOOGLE_MAPS_API_KEY` mit diesem Schlüssel setzen und neu deployen.
+Ohne Schlüssel läuft der Rechner wie bisher nur mit Einzeichnen.
+
+Kosten laut Google-Preisliste (Stand Dezember 2026): Building Insights 10.000 Abfragen pro Monat frei, danach 10 $ je 1.000.
+Satellitenbilder (2D Map Tiles) 100.000 Kacheln pro Monat frei, danach 0,60 $ je 1.000.
+
+Regeln von Google, die der Code einhält:
+- Solardaten werden nur auf Google-Bildern gezeigt, mit dem Hinweis „Enthält Solardaten von Google“.
+- Eingezeichnet wird nie auf Google-Bildern (Nachzeichnen von Google-Bildern ist verboten), sondern auf Esri.
+- Die Google-Antwort bleibt nur im Arbeitsspeicher und wird nicht im Browser gespeichert.
+- Im Lead stehen bei automatischer Vermessung keine Modul-Koordinaten, nur Anzahl, Leistung, Ertrag und Dachflächen-Kennzahlen.
+  Bitte prüft die Google Maps Platform Service Specific Terms zur Solar API, ob das Speichern dieser Kennzahlen für euch passt.
+- Statt des offiziellen Google-Logos steht „Google Maps“ als Text in der Quellenzeile. Das offizielle Logo könnt ihr aus
+  Googles Brand-Ressourcen einsetzen.
+
+Ertrag: Google liefert den Gleichstrom-Ertrag je Modul (mit Verschattung und Wetter vor Ort). Wir ziehen 15 % für
+Wechselrichter und Leitungen ab und rechnen auf unser 430-Watt-Modul um.
+Datei: src/lib/googleSolar.js, Ansicht: src/components/pv/RoofAuto.jsx.

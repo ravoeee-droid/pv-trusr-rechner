@@ -5,6 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { baseYieldForLatitude } from '@/lib/roofGeometry';
 import { deriveFace, totals } from '@/lib/roofModel';
 import { buildPackages } from '@/lib/packages';
+import { hasGoogle, fetchBuildingInsights, segmentsOf, defaultEnabled, autoFaces } from '@/lib/googleSolar';
 import { ASSUMPTIONS, HOUSEHOLD, calculateSavings, fmt } from '@/lib/savings';
 import StepAddress from '@/components/pv/StepAddress';
 import StepRoof from '@/components/pv/StepRoof';
@@ -23,6 +24,8 @@ const initialState = {
   step: 0,
   place: null, // { address, lat, lng }
   faces: [],
+  roofMode: 'auto', // 'auto' = Google measurement, 'manual' = drawn by the customer
+  autoEnabled: null, // { [segmentIndex]: boolean } chosen roof segments in auto mode
   usage: { persons: 4, mode: 'bill', bill: HOUSEHOLD[4].bill, kwh: HOUSEHOLD[4].kwh, price: ASSUMPTIONS.defaultPrice },
   extras: { heatPump: false, ev: false },
   growth: ASSUMPTIONS.defaultGrowth,
@@ -52,7 +55,32 @@ export default function SolarFunnel() {
   useEffect(() => { window.scrollTo({ top: 0 }); }, [st.step, st.done]);
 
   const baseYield = st.place ? baseYieldForLatitude(st.place.lat) : 1000;
-  const faces = useMemo(() => st.faces.map((f) => deriveFace(f, baseYield)), [st.faces, baseYield]);
+  // Automatic measurement: fetched once per address, kept in memory only (Google caching rules).
+  const [solar, setSolar] = useState({ status: hasGoogle ? 'idle' : 'off' });
+  const lat = st.place?.lat;
+  const lng = st.place?.lng;
+  useEffect(() => {
+    if (!hasGoogle || lat == null) return undefined;
+    const ctrl = new AbortController();
+    setSolar({ status: 'loading' });
+    fetchBuildingInsights(lat, lng, ctrl.signal)
+      .then((r) => setSolar(r))
+      .catch(() => { /* aborted */ });
+    return () => ctrl.abort();
+  }, [lat, lng]);
+
+  const segments = useMemo(() => (solar.status === 'ok' ? segmentsOf(solar.data) : []), [solar]);
+  useEffect(() => {
+    if (segments.length && !st.autoEnabled) patch({ autoEnabled: defaultEnabled(segments) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [segments]);
+  const enabled = st.autoEnabled || (segments.length ? defaultEnabled(segments) : {});
+  const auto = st.roofMode !== 'manual' && solar.status === 'ok';
+  const autoWaiting = st.roofMode !== 'manual' && solar.status === 'loading';
+
+  const manualFaces = useMemo(() => st.faces.map((f) => deriveFace(f, baseYield)), [st.faces, baseYield]);
+  const autoList = useMemo(() => autoFaces(segments, enabled, baseYield), [segments, enabled, baseYield]);
+  const faces = auto ? autoList : manualFaces;
   const sum = totals(faces);
   const consumption = consumptionOf(st.usage);
 
@@ -107,8 +135,9 @@ export default function SolarFunnel() {
       address: st.place.address,
       lat: st.place.lat,
       lng: st.place.lng,
+      roof_source: auto ? 'google_solar' : 'manual',
       roof_faces: JSON.stringify(faces.filter((f) => f.closed).map((f) => ({
-        manual: !!f.manual, points: f.manual ? undefined : f.points, area_m2: Math.round(f.realArea), pitch: f.pitch,
+        manual: !!f.manual, points: f.manual || f.auto ? undefined : f.points, area_m2: Math.round(f.realArea), pitch: f.pitch,
         direction: f.direction, azimuth: Math.round(f.azimuth), modules: f.count,
       }))),
       roof_area_m2: Math.round(sum.area),
@@ -199,12 +228,26 @@ export default function SolarFunnel() {
               initial={st.place?.address}
               onDone={(place) => patch((s) => ({
                 place,
-                faces: s.place && s.place.address === place.address ? s.faces : [],
+                ...(s.place && s.place.address === place.address ? {} : { faces: [], roofMode: 'auto', autoEnabled: null, packageId: null }),
                 step: 1,
               }))}
             />
           ) : st.step === 1 ? (
-            <StepRoof key="roof" data={st.place} faces={st.faces} setFaces={setter('faces')} baseYield={baseYield} onNext={next} />
+            <StepRoof
+              key="roof"
+              data={st.place}
+              faces={st.faces}
+              setFaces={setter('faces')}
+              baseYield={baseYield}
+              onNext={next}
+              solar={solar}
+              roofMode={st.roofMode}
+              setRoofMode={(m) => patch({ roofMode: m })}
+              segments={segments}
+              enabled={enabled}
+              setEnabled={(fn) => patch((s) => ({ autoEnabled: fn(s.autoEnabled || enabled) }))}
+              autoFaces={autoList}
+            />
           ) : st.step === 2 ? (
             <StepUsage key="usage" usage={st.usage} setUsage={setter('usage')} onNext={next} />
           ) : st.step === 3 ? (
@@ -214,6 +257,7 @@ export default function SolarFunnel() {
               key="result"
               data={st.place}
               faces={faces}
+              auto={auto}
               packages={packages}
               selectedId={pkg.id}
               onSelect={(id) => patch({ packageId: id })}
@@ -226,7 +270,25 @@ export default function SolarFunnel() {
           ) : st.step === 5 && pkg ? (
             <StepContact key="contact" pkg={pkg} initialPlz={plz} onSubmit={submitLead} />
           ) : (
-            <StepRoof key="roof-fallback" data={st.place} faces={st.faces} setFaces={setter('faces')} baseYield={baseYield} onNext={next} />
+            autoWaiting ? (
+            <div key="waiting" className="pv-wrap pv-step pv-waiting"><span className="pv-spark" aria-hidden="true" />Dein Dach wird geladen …</div>
+          ) : (
+            <StepRoof
+              key="roof-fallback"
+              data={st.place}
+              faces={st.faces}
+              setFaces={setter('faces')}
+              baseYield={baseYield}
+              onNext={next}
+              solar={solar}
+              roofMode={st.roofMode}
+              setRoofMode={(m) => patch({ roofMode: m })}
+              segments={segments}
+              enabled={enabled}
+              setEnabled={(fn) => patch((s) => ({ autoEnabled: fn(s.autoEnabled || enabled) }))}
+              autoFaces={autoList}
+            />
+          )
           )}
         </AnimatePresence>
       </main>
