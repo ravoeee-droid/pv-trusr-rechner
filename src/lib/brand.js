@@ -9,10 +9,15 @@ export const BRAND = IS_DEMO
       company: 'Muster Solartechnik GmbH',
       team: 'Dein Team von Muster Solartechnik',
       footer: 'Demo-Version mit einem erfundenen Musterbetrieb · PV-Trust Solarrechner by Digitale Gewinner',
+      imprintUrl: '',
+      privacyUrl: '',
     }
   : {
       name: 'PV-Trust',
       company: 'PV-Trust',
       team: 'Dein PV-Trust Team',
       footer: 'PV-Trust · by Digitale Gewinner',
+      // Required in Germany: links to your Impressum and Datenschutzerklärung (full URLs).
+      imprintUrl: '',
+      privacyUrl: '',
     };

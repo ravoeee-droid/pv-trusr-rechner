@@ -7,7 +7,29 @@ import { Advisor, GoogleBadge, Promises } from './trust';
 import { BRAND } from '@/lib/brand';
 import Report from './Report';
 
-const empty = { name: '', phone: '', email: '', plz: '', consent: false };
+const empty = { name: '', phone: '', email: '', plz: '', consent: false, owner: null, timeline: '' };
+
+const TIMELINES = [
+  { id: 'asap', label: 'So bald wie möglich' },
+  { id: '3-6m', label: 'In 3 bis 6 Monaten' },
+  { id: 'later', label: 'Später' },
+  { id: 'info', label: 'Erst mal informieren' },
+];
+
+function Chips({ label, options, value, onPick }) {
+  return (
+    <fieldset className="pv-qual">
+      <legend>{label}</legend>
+      <div className="row">
+        {options.map((o) => (
+          <button key={String(o.id)} type="button" className={`pv-chip${value === o.id ? ' on' : ''}`} aria-pressed={value === o.id} onClick={() => onPick(value === o.id ? (typeof o.id === 'boolean' ? null : '') : o.id)}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export default function StepContact({ pkg, report, initialPlz, onSubmit }) {
   const [f, setF] = useState({ ...empty, plz: initialPlz || '' });
@@ -32,12 +54,15 @@ export default function StepContact({ pkg, report, initialPlz, onSubmit }) {
     setBusy(true);
     setSendError('');
     try {
-      await onSubmit({ name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim(), plz: f.plz.trim() });
+      await onSubmit({ name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim(), plz: f.plz.trim(), is_owner: f.owner, timeline: f.timeline || null });
     } catch {
       setSendError('Das Senden hat nicht geklappt. Bitte prüf deine Verbindung und versuch es noch einmal.');
       setBusy(false);
     }
   };
+
+  const plzKnown = /^\d{5}$/.test(initialPlz || '');
+  const plz = /^\d{5}$/.test(f.plz.trim()) ? f.plz.trim() : initialPlz;
 
   const field = (k, label, type, auto, ph, extra = {}) => (
     <div className="pv-field">
@@ -50,20 +75,13 @@ export default function StepContact({ pkg, report, initialPlz, onSubmit }) {
   return (
     <motion.div {...stepMotion} className="pv-wrap pv-step">
       <div className="pv-offer">
-        <div>
+        <div className="pv-offer-intro">
           <p className="pv-eyebrow">Letzter Schritt</p>
           <h2 style={{ fontSize: 'clamp(34px, 5vw, 56px)' }}>Lass dir die Zahlen für dein Dach bestätigen.</h2>
           <p className="pv-muted" style={{ fontSize: 19, marginTop: 16, maxWidth: '36ch', lineHeight: 1.4 }}>
             Der Rechner arbeitet mit deinem Dach und Durchschnittswerten. Wir prüfen den Rest und nennen dir einen Festpreis.
           </p>
-          {report && <div style={{ marginTop: 28 }}><Report report={report} plz={f.plz.trim().length === 5 ? f.plz.trim() : initialPlz} locked /></div>}
-          <div style={{ marginTop: 28 }}><Advisor /></div>
-          <ol className="pv-list">
-            <li><span className="n">1</span><div><b>Du sendest deine Daten</b><span>Dein Dach und deine Auswahl sind schon dabei.</span></div></li>
-            <li><span className="n">2</span><div><b>Wir prüfen dein Dach</b><span>Verschattung, Statik und Zählerschrank, ohne dass du zu Hause sein musst.</span></div></li>
-            <li><span className="n">3</span><div><b>Du bekommst dein Angebot</b><span>Rückmeldung in 24 Stunden. Kostenlos und unverbindlich.</span></div></li>
-          </ol>
-          <Promises />
+          {report && <div style={{ marginTop: 28 }}><Report report={report} plz={plz} locked /></div>}
         </div>
         <form className="pv-card" onSubmit={submit} noValidate style={{ padding: 28 }}>
           <div className="pv-sumchips">
@@ -71,13 +89,15 @@ export default function StepContact({ pkg, report, initialPlz, onSubmit }) {
             <span>{pkg.count} Module · {fmt.one(pkg.kwp)} kWp</span>
             <span>ca. {fmt.eur(pkg.calc.year1)} im 1. Jahr</span>
           </div>
+          <Chips label="Bist du Eigentümer des Hauses?" options={[{ id: true, label: 'Ja' }, { id: false, label: 'Nein' }]} value={f.owner} onPick={(v) => setF((x) => ({ ...x, owner: v }))} />
+          <Chips label="Wann soll es losgehen?" options={TIMELINES} value={f.timeline} onPick={(v) => setF((x) => ({ ...x, timeline: v }))} />
           {field('name', 'Name', 'text', 'name', 'Vor- und Nachname')}
-          {field('phone', 'Telefon', 'tel', 'tel', '0171 1234567')}
-          {field('email', 'E-Mail', 'email', 'email', 'name@beispiel.de')}
-          {field('plz', 'Postleitzahl des Hauses', 'text', 'postal-code', '80331', { inputMode: 'numeric', maxLength: 5 })}
+          {field('phone', 'Telefon', 'tel', 'tel', '0171 1234567', { inputMode: 'tel' })}
+          {field('email', 'E-Mail', 'email', 'email', 'name@beispiel.de', { inputMode: 'email', autoCapitalize: 'off', spellCheck: false })}
+          {!plzKnown && field('plz', 'Postleitzahl des Hauses', 'text', 'postal-code', '80331', { inputMode: 'numeric', maxLength: 5 })}
           <div className="pv-consent">
             <input id="pv-f-consent" type="checkbox" checked={f.consent} onChange={set('consent')} aria-invalid={!!err.consent} />
-            <label htmlFor="pv-f-consent">Ich bin einverstanden, dass {BRAND.company} mich zu meinem Angebot per Telefon oder E-Mail kontaktiert. Das kann ich jederzeit widerrufen.</label>
+            <label htmlFor="pv-f-consent">Ich bin einverstanden, dass {BRAND.company} mich zu meinem Angebot per Telefon oder E-Mail kontaktiert. Das kann ich jederzeit widerrufen.{BRAND.privacyUrl && <> Mehr in der <a href={BRAND.privacyUrl} target="_blank" rel="noopener noreferrer">Datenschutzerklärung</a>.</>}</label>
           </div>
           {err.consent && <div className="pv-field"><div className="err" style={{ marginTop: -10 }}>{err.consent}</div></div>}
           {sendError && <p className="pv-err" role="alert" style={{ marginBottom: 12 }}>{sendError}</p>}
@@ -88,6 +108,15 @@ export default function StepContact({ pkg, report, initialPlz, onSubmit }) {
           <p className="pv-fine">Unverbindlich · Kostenlos · Rückmeldung in 24 Stunden</p>
           <div className="pv-form-trust"><GoogleBadge compact /></div>
         </form>
+        <div className="pv-offer-more">
+          <Advisor />
+          <ol className="pv-list">
+            <li><span className="n">1</span><div><b>Du sendest deine Daten</b><span>Dein Dach und deine Auswahl sind schon dabei.</span></div></li>
+            <li><span className="n">2</span><div><b>Wir prüfen dein Dach</b><span>Verschattung, Statik und Zählerschrank, ohne dass du zu Hause sein musst.</span></div></li>
+            <li><span className="n">3</span><div><b>Du bekommst dein Angebot</b><span>Rückmeldung in 24 Stunden. Kostenlos und unverbindlich.</span></div></li>
+          </ol>
+          <Promises />
+        </div>
       </div>
     </motion.div>
   );

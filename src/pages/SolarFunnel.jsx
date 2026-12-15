@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronLeft, Sun, TrendingUp } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
@@ -8,18 +8,27 @@ import { buildPackages } from '@/lib/packages';
 import { hasGoogle, fetchBuildingInsights, segmentsOf, defaultEnabled, autoFaces } from '@/lib/googleSolar';
 import { ASSUMPTIONS, HOUSEHOLD, calculateSavings, fmt } from '@/lib/savings';
 import StepAddress from '@/components/pv/StepAddress';
-import StepRoof from '@/components/pv/StepRoof';
 import StepUsage, { consumptionOf } from '@/components/pv/StepUsage';
-import StepExtras from '@/components/pv/StepExtras';
-import StepResult from '@/components/pv/StepResult';
-import StepContact from '@/components/pv/StepContact';
 import { Check, SunMark, stepMotion } from '@/components/pv/ui';
 import { Advisor, InsightToast } from '@/components/pv/trust';
 import { BRAND, IS_DEMO } from '@/lib/brand';
 import { buildReport } from '@/lib/report';
-import Report from '@/components/pv/Report';
 import confetti from 'canvas-confetti';
+import { track } from '@/lib/track';
 import '@/components/pv/pv.css';
+
+// Map, chart and contact steps load in the background after the first screen, so phones start fast.
+const loadRoof = () => import('@/components/pv/StepRoof');
+const loadExtras = () => import('@/components/pv/StepExtras');
+const loadResult = () => import('@/components/pv/StepResult');
+const loadContact = () => import('@/components/pv/StepContact');
+const loadReport = () => import('@/components/pv/Report');
+const StepRoof = lazy(loadRoof);
+const StepExtras = lazy(loadExtras);
+const StepResult = lazy(loadResult);
+const StepContact = lazy(loadContact);
+const Report = lazy(loadReport);
+const prefetchSteps = () => [loadRoof, loadExtras, loadResult, loadContact, loadReport].forEach((l) => l().catch(() => {}));
 
 const STEPS = ['Adresse', 'Dach', 'Verbrauch', 'Extras', 'Ergebnis', 'Angebot'];
 const STORE = IS_DEMO ? 'pv-trust-demo-v1' : 'pv-trust-funnel-v2';
@@ -98,6 +107,7 @@ export default function SolarFunnel() {
   // Thank-you screen: the report unlocks with a short burst of confetti.
   const finish = (reportPlz) => {
     patch({ done: true, reportPlz });
+    track('pv_lead', { value: Math.round(pkg.calc.invest), currency: 'EUR', package: pkg.id, kwp: Math.round(pkg.kwp * 10) / 10 });
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const colors = ['#ffb02e', '#ff7a1a', '#f5f5f7', '#5ee0a0'];
     confetti({ particleCount: 90, spread: 75, startVelocity: 42, origin: { y: 0.35 }, colors, zIndex: 1040, disableForReducedMotion: true });
@@ -138,7 +148,40 @@ export default function SolarFunnel() {
     setInsight(insightAfter(st.step));
     go(Math.min(st.step + 1, STEPS.length - 1));
   };
-  const back = () => { setInsight(null); go(Math.max(0, st.step - 1)); };
+  const back = () => {
+    setInsight(null);
+    // Same as the phone's back button when the browser history matches the funnel.
+    if (st.step > 0 && window.history.state?.pvStep === st.step) { window.history.back(); return; }
+    go(Math.max(0, st.step - 1));
+  };
+
+  // Every step is a browser history entry: the phone's back gesture goes one step back
+  // instead of leaving the calculator.
+  useEffect(() => {
+    const onPop = (e) => {
+      setInsight(null);
+      const step = e.state?.pvStep;
+      patch({ step: typeof step === 'number' ? step : 0 });
+    };
+    window.addEventListener('popstate', onPop);
+    if (window.history.state?.pvStep === undefined) window.history.replaceState({ ...window.history.state, pvStep: 0 }, '');
+    return () => window.removeEventListener('popstate', onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (st.done) return;
+    const cur = window.history.state?.pvStep;
+    if (cur !== st.step) {
+      if (st.step > (cur ?? 0)) window.history.pushState({ ...window.history.state, pvStep: st.step }, '');
+      else window.history.replaceState({ ...window.history.state, pvStep: st.step }, '');
+    }
+    track('pv_step', { step: st.step + 1, name: STEPS[st.step] });
+  }, [st.step, st.done]);
+
+  useEffect(() => {
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1200));
+    idle(prefetchSteps);
+  }, []);
 
   const submitLead = async (contact) => {
     const r = pkg.calc;
@@ -175,7 +218,7 @@ export default function SolarFunnel() {
       lifetime_gain_eur: Math.round(r.gain25),
       total_investment_eur: Math.round(r.invest),
       co2_savings_kg: Math.round(r.co2Tons * 1000),
-      score: Math.round(r.year1 / 10 + pkg.kwp * 3 + (st.extras.heatPump ? 20 : 0) + (st.extras.ev ? 15 : 0) + (pkg.battery ? 10 : 0)),
+      score: Math.round(r.year1 / 10 + pkg.kwp * 3 + (st.extras.heatPump ? 20 : 0) + (st.extras.ev ? 15 : 0) + (pkg.battery ? 10 : 0) + (contact.is_owner ? 20 : 0) + ({ asap: 25, '3-6m': 15, later: 5 }[contact.timeline] || 0)),
       status: 'new',
       funnel_step_completed: 6,
     };
@@ -226,6 +269,7 @@ export default function SolarFunnel() {
       </header>
 
       <main>
+        <Suspense fallback={<div className="pv-wrap pv-step pv-waiting"><span className="pv-spark" aria-hidden="true" />Einen Moment …</div>}>
         <AnimatePresence mode="wait">
           {st.done ? (
             <motion.div key="done" {...stepMotion} className="pv-wrap pv-done">
@@ -307,6 +351,7 @@ export default function SolarFunnel() {
           )
           )}
         </AnimatePresence>
+        </Suspense>
       </main>
 
       <InsightToast insight={insight} onClose={closeInsight} />
@@ -314,6 +359,12 @@ export default function SolarFunnel() {
       <footer className="pv-legal">
         <div className="pv-wrap">
           <p>{BRAND.footer}</p>
+          {(BRAND.imprintUrl || BRAND.privacyUrl) && (
+            <p className="pv-legal-links">
+              {BRAND.imprintUrl && <a href={BRAND.imprintUrl} target="_blank" rel="noopener noreferrer">Impressum</a>}
+              {BRAND.privacyUrl && <a href={BRAND.privacyUrl} target="_blank" rel="noopener noreferrer">Datenschutz</a>}
+            </p>
+          )}
           <p>Alle Zahlen sind eine Modellrechnung auf Basis deines Dachs und der genannten Annahmen und keine Zusage. Ertrag und Kosten hängen auch von Verschattung, Statik, Wetter, Strompreisen und Förderung ab. Das verbindliche Angebot folgt nach der Dachprüfung. Luftbilder: Google sowie Esri, Maxar, Earthstar Geographics. Dachdaten: Google Solar API. Adresssuche: Photon, OpenStreetMap-Mitwirkende.</p>
         </div>
       </footer>

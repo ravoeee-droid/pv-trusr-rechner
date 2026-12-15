@@ -61,7 +61,7 @@
 .pv-link:hover { text-decoration: underline; }
 
 /* step shell */
-.pv-step { padding: 48px 0 120px; }
+.pv-step { padding-top: 48px; padding-bottom: 120px; }
 .pv-head { margin-bottom: 32px; }
 .pv-eyebrow { color: var(--sun); font-weight: 500; font-size: 15px; margin-bottom: 14px; }
 .pv-head h1, .pv-head h2 { font-size: clamp(36px, 6vw, 64px); }
@@ -209,7 +209,10 @@
 .pv-assume span:last-child { font-weight: 500; text-align: right; }
 
 /* contact */
-.pv-offer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+.pv-offer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'intro form' 'more form'; gap: 32px 48px; align-items: start; }
+.pv-offer-intro { grid-area: intro; }
+.pv-offer > form { grid-area: form; position: sticky; top: 92px; }
+.pv-offer-more { grid-area: more; }
 .pv-list { list-style: none; padding: 0; margin: 28px 0 0; display: flex; flex-direction: column; gap: 18px; }
 .pv-list li { display: flex; gap: 14px; align-items: flex-start; }
 .pv-list .n { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line2); display: grid; place-items: center; font-size: 14px; color: var(--sun); font-weight: 600; }
@@ -242,13 +245,15 @@
 
 @media (max-width: 980px) {
   .pv-roof, .pv-res-hero, .pv-offer { grid-template-columns: minmax(0, 1fr); }
+  .pv-offer { grid-template-areas: 'intro' 'form' 'more'; }
+  .pv-offer > form { position: static; }
   .pv-map { height: 62vh; min-height: 380px; }
   .pv-tiles, .pv-tweak { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pv-offer { gap: 32px; }
 }
 @media (max-width: 640px) {
   .pv { font-size: 16px; }
-  .pv-step { padding: 28px 0 120px; }
+  .pv-step { padding-top: 28px; padding-bottom: 120px; }
   .pv-card { padding: 20px; border-radius: 22px; }
   .pv-seg span { display: none; }
   .pv-brand .nm { display: none; }
@@ -455,3 +460,16 @@ a.pv-gbadge:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255
 .pv-done .pv-report p { max-width: none; margin-left: 0; margin-right: 0; text-align: left; }
 .pv-done .pv-report .pv-rep-head .pv-muted { font-size: 15px; margin-top: 6px; }
 .pv-done .pv-report .pv-rep-note { font-size: 14.5px; margin-top: 10px; }
+
+/* Quick questions in the contact form */
+.pv-qual { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
+.pv-qual legend { font-size: 14px; font-weight: 500; color: var(--muted); margin-bottom: 8px; padding: 0; }
+.pv-qual .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.pv-chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line2); background: rgba(255,255,255,.03); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; transition: background .15s, border-color .15s, color .15s, transform .1s; }
+.pv-chip:active { transform: scale(.97); }
+.pv-chip.on { background: rgba(255,176,46,.14); border-color: var(--sun); color: var(--sun); font-weight: 600; }
+
+.pv-res-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.pv-share { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
+.pv-legal-links { display: flex; gap: 18px; flex-wrap: wrap; }
+.pv-legal-links a, .pv-consent a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Share2, Check as CheckIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { MapContainer, TileLayer, Polygon, useMap } from 'react-leaflet';
 import L from 'leaflet';
@@ -66,6 +67,26 @@ function RoofPreview({ data, faces, pkg, auto }) {
   );
 }
 
+// Solar is usually a household decision: one tap sends the result to a partner.
+function ShareButton({ pkg }) {
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const text = `Unser Dach kann mit Solar rund ${fmt.eur(pkg.calc.year1)} im Jahr sparen: ${pkg.count} Module, ${fmt.one(pkg.kwp)} kWp. Rechne es selbst nach:`;
+    const url = window.location.origin + window.location.pathname;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Unser Solar-Ergebnis', text, url }); } catch { /* closed by the user */ }
+      return;
+    }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* no clipboard */ }
+  };
+  return (
+    <button type="button" className="pv-ghost pv-share" onClick={share}>
+      {copied ? <CheckIcon size={16} aria-hidden="true" /> : <Share2 size={16} aria-hidden="true" />}
+      {copied ? 'Link kopiert' : 'Mit Partner teilen'}
+    </button>
+  );
+}
+
 export default function StepResult({ data, faces, auto, packages, selectedId, onSelect, usage, setUsage, growth, setGrowth, onNext }) {
   const pkg = packages.find((p) => p.id === selectedId) || packages[0];
   const r = pkg.calc;
@@ -92,7 +113,7 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
         <p className="pv-eyebrow">Dein Ergebnis</p>
         <h2 className="pv-grad-white">Dein Dach kann {fmt.eur(r.year1)} im Jahr sparen.</h2>
         <p>{data.address}</p>
-        <div style={{ marginTop: 18 }}><GoogleBadge compact /></div>
+        <div className="pv-res-actions"><GoogleBadge compact /><ShareButton pkg={pkg} /></div>
       </div>
 
       <div className="pv-res-hero">
@@ -178,7 +199,7 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
 
       <div className="pv-footer-cta">
         <div className="pv-wrap">
-          <div className="sum"><div className="k">{pkg.name}</div><div className="v">{fmt.eur(r.year1)} im 1. Jahr</div></div>
+          <div className="sum"><div className="k">{pkg.name}</div><div className="v">{fmt.eur(r.year1)} / Jahr</div></div>
           <button type="button" className="pv-btn" onClick={onNext}>Angebot anfordern</button>
         </div>
       </div>
