@@ -10,7 +10,9 @@
 // Photos: put image files into /public/trust/ and reference them as '/trust/name.jpg'.
 // Without a photo the page shows the person's initials instead.
 
-export const TRUST = {
+import { IS_DEMO } from './brand';
+
+const LIVE = {
   google: {
     example: true,
     rating: 4.9, // average stars from your Google Business Profile
@@ -60,6 +62,48 @@ export const TRUST = {
 
   promises: ['Festpreis ohne Nachträge', 'Ein Ansprechpartner von Anfang bis Ende', 'Kostenlos und unverbindlich'],
 };
+
+// Content of the sales demo at /demo: a made-up installer ("Muster Solartechnik GmbH").
+// Only shown there, with a "Demo" mark in the header and footer. Never use it on a live site.
+const DEMO = {
+  google: { example: false, rating: 4.9, count: 127, url: '' },
+  stats: {
+    example: false,
+    items: [
+      { value: '480+', label: 'Anlagen installiert' },
+      { value: '12', label: 'Jahre Erfahrung' },
+      { value: '24 h', label: 'bis zum Festpreis-Angebot' },
+    ],
+  },
+  advisor: {
+    example: false,
+    name: 'Max Mustermann',
+    role: 'Dein Solarberater',
+    photo: '',
+    phone: '',
+    quote: 'Ich prüfe dein Dach persönlich und melde mich mit einem Festpreis. Keine Hotline, kein Callcenter.',
+    responseTime: 'Antwort innerhalb von 24 Stunden',
+  },
+  reviews: {
+    example: false,
+    items: [
+      { name: 'Thomas K.', place: 'Planegg', stars: 5, when: 'vor 2 Wochen', text: 'Vom ersten Anruf bis zur fertigen Anlage sieben Wochen. Der Festpreis hat gehalten, und die Monteure haben alles sauber hinterlassen.' },
+      { name: 'Sabine W.', place: 'Germering', stars: 5, when: 'vor 1 Monat', text: 'Der Rechner hat 26 Module ausgerechnet, am Ende wurden es 25. Genau so transparent lief auch die Beratung.' },
+      { name: 'Markus R.', place: 'Starnberg', stars: 5, when: 'vor 2 Monaten', text: 'Mit Speicher decken wir im Sommer fast alles selbst. Herr Mustermann war jederzeit erreichbar.' },
+    ],
+  },
+  references: {
+    example: false,
+    items: [
+      { name: 'Familie K.', place: 'Gräfelfing', photo: '', kwp: 9.9, modules: 23, battery: 10, savingEur: 1650, quote: 'Unsere Stromrechnung ist um mehr als zwei Drittel gesunken.' },
+      { name: 'Familie B.', place: 'Fürstenfeldbruck', photo: '', kwp: 14.6, modules: 34, battery: 0, savingEur: 2100, quote: 'Das ganze Dach belegt, der Überschuss läuft ins Netz.' },
+      { name: 'Herr C.', place: 'Puchheim', photo: '', kwp: 7.3, modules: 17, battery: 7, savingEur: 1240, quote: 'Klein, aber genau passend für unser Reihenhaus.' },
+    ],
+  },
+  promises: LIVE.promises,
+};
+
+export const TRUST = IS_DEMO ? DEMO : LIVE;
 
 export const initials = (name) =>
   name

@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react';
 import { fmt } from '@/lib/savings';
 import { stepMotion } from './ui';
 import { Advisor, GoogleBadge, Promises } from './trust';
+import { BRAND } from '@/lib/brand';
 
 const empty = { name: '', phone: '', email: '', plz: '', consent: false };
 
@@ -74,7 +75,7 @@ export default function StepContact({ pkg, initialPlz, onSubmit }) {
           {field('plz', 'Postleitzahl des Hauses', 'text', 'postal-code', '80331', { inputMode: 'numeric', maxLength: 5 })}
           <div className="pv-consent">
             <input id="pv-f-consent" type="checkbox" checked={f.consent} onChange={set('consent')} aria-invalid={!!err.consent} />
-            <label htmlFor="pv-f-consent">Ich bin einverstanden, dass PV-Trust mich zu meinem Angebot per Telefon oder E-Mail kontaktiert. Das kann ich jederzeit widerrufen.</label>
+            <label htmlFor="pv-f-consent">Ich bin einverstanden, dass {BRAND.company} mich zu meinem Angebot per Telefon oder E-Mail kontaktiert. Das kann ich jederzeit widerrufen.</label>
           </div>
           {err.consent && <div className="pv-field"><div className="err" style={{ marginTop: -10 }}>{err.consent}</div></div>}
           {sendError && <p className="pv-err" role="alert" style={{ marginBottom: 12 }}>{sendError}</p>}

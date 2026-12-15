@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { MapPin, Loader2, Search } from 'lucide-react';
 import { Check, stepMotion } from './ui';
 import { GoogleBadge, StatsRow, References, Reviews } from './trust';
-import { tileSession } from '@/lib/googleSolar';
+import { tileSession, hasGoogle } from '@/lib/googleSolar';
 
 const PHOTON = 'https://photon.komoot.io/api/';
 const BBOX = '5.8,45.8,17.2,55.1'; // Germany, Austria, Switzerland
@@ -168,7 +168,9 @@ export default function StepAddress({ initial, onDone }) {
       <div className="pv-hero">
         <p className="pv-eyebrow" style={{ position: 'relative' }}>Solarrechner für dein Haus</p>
         <h1 className="pv-grad-white">Was bringt Solar auf deinem Dach?</h1>
-        <p className="sub">Gib deine Adresse ein, zeichne dein Dach auf dem Satellitenbild ein und sieh in zwei Minuten, was du sparst.</p>
+        <p className="sub">{hasGoogle
+          ? 'Gib deine Adresse ein. Wir vermessen dein Dach automatisch und zeigen dir in zwei Minuten, was du sparst.'
+          : 'Gib deine Adresse ein, zeichne dein Dach auf dem Satellitenbild ein und sieh in zwei Minuten, was du sparst.'}</p>
 
         <form className="pv-search" ref={boxRef} onSubmit={submit} role="search">
           <div className="pv-search-box">
@@ -230,7 +232,9 @@ export default function StepAddress({ initial, onDone }) {
       </div>
 
       <div className="pv-how">
-        <div className="pv-card"><span className="n">1</span><h3>Dach einzeichnen</h3><p className="pv-hint">Tippe die Ecken deiner Dachfläche auf dem Satellitenbild an.</p></div>
+        {hasGoogle
+          ? <div className="pv-card"><span className="n">1</span><h3>Dach vermessen</h3><p className="pv-hint">Wir erkennen Dachflächen, Neigung und Verschattung automatisch aus dem Luftbild.</p></div>
+          : <div className="pv-card"><span className="n">1</span><h3>Dach einzeichnen</h3><p className="pv-hint">Tippe die Ecken deiner Dachfläche auf dem Satellitenbild an.</p></div>}
         <div className="pv-card"><span className="n">2</span><h3>Module sehen</h3><p className="pv-hint">Wir legen die Module mit Randabstand auf dein Dach und zählen, wie viele passen.</p></div>
         <div className="pv-card"><span className="n">3</span><h3>Ersparnis kennen</h3><p className="pv-hint">Ertrag, Kosten, Amortisation und 25 Jahre im Vergleich. Nachvollziehbar gerechnet.</p></div>
       </div>

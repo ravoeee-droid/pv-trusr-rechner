@@ -15,10 +15,11 @@ import StepResult from '@/components/pv/StepResult';
 import StepContact from '@/components/pv/StepContact';
 import { Check, SunMark, stepMotion } from '@/components/pv/ui';
 import { Advisor, InsightToast } from '@/components/pv/trust';
+import { BRAND, IS_DEMO } from '@/lib/brand';
 import '@/components/pv/pv.css';
 
 const STEPS = ['Adresse', 'Dach', 'Verbrauch', 'Extras', 'Ergebnis', 'Angebot'];
-const STORE = 'pv-trust-funnel-v2';
+const STORE = IS_DEMO ? 'pv-trust-demo-v1' : 'pv-trust-funnel-v2';
 
 const initialState = {
   step: 0,
@@ -166,11 +167,13 @@ export default function SolarFunnel() {
       status: 'new',
       funnel_step_completed: 6,
     };
+    // The sales demo shows the thank-you screen without saving anything or sending mail.
+    if (IS_DEMO) { await new Promise((r) => setTimeout(r, 700)); patch({ done: true }); return; }
     await base44.entities.SolarLead.create(lead);
     try {
       await base44.integrations.Core.SendEmail({
         to: contact.email,
-        subject: 'Deine Solar-Berechnung von PV-Trust',
+        subject: `Deine Solar-Berechnung von ${BRAND.name}`,
         body: `<p>Hallo ${esc(contact.name.split(' ')[0])},</p>
 <p>danke für deine Anfrage. Hier sind deine Zahlen auf einen Blick:</p>
 <ul>
@@ -181,7 +184,7 @@ export default function SolarFunnel() {
 <li>Investition: etwa ${esc(fmt.eur(r.invest))}</li>
 </ul>
 <p>Wir prüfen dein Dach und melden uns innerhalb von 24 Stunden mit einem Festpreis-Angebot.</p>
-<p>Sonnige Grüße<br>Dein PV-Trust Team</p>
+<p>Sonnige Grüße<br>${esc(BRAND.team)}</p>
 <p style="color:#888;font-size:12px">Modellrechnung, keine Zusage. Das verbindliche Angebot folgt nach der Dachprüfung.</p>`,
       });
     } catch { /* the lead is saved; a failed confirmation mail must not block the customer */ }
@@ -194,7 +197,7 @@ export default function SolarFunnel() {
     <div className="pv">
       <header className="pv-top">
         <div className="pv-wrap pv-top-in">
-          <div className="pv-brand"><SunMark /><span className="nm">PV-Trust</span></div>
+          <div className="pv-brand"><SunMark /><span className="nm">{BRAND.name}</span>{IS_DEMO && <span className="pv-demo-badge" title="Vorführversion mit einem erfundenen Musterbetrieb">Demo</span>}</div>
           {!st.done && (
             <nav className="pv-steps" aria-label="Fortschritt">
               {STEPS.map((s, i) => (
@@ -297,8 +300,8 @@ export default function SolarFunnel() {
 
       <footer className="pv-legal">
         <div className="pv-wrap">
-          <p>PV-Trust · by Digitale Gewinner</p>
-          <p>Alle Zahlen sind eine Modellrechnung auf Basis deines eingezeichneten Dachs und der genannten Annahmen und keine Zusage. Ertrag und Kosten hängen auch von Verschattung, Statik, Wetter, Strompreisen und Förderung ab. Das verbindliche Angebot folgt nach der Dachprüfung. Satellitenbild: Esri, Maxar, Earthstar Geographics. Adresssuche: Photon, OpenStreetMap-Mitwirkende.</p>
+          <p>{BRAND.footer}</p>
+          <p>Alle Zahlen sind eine Modellrechnung auf Basis deines Dachs und der genannten Annahmen und keine Zusage. Ertrag und Kosten hängen auch von Verschattung, Statik, Wetter, Strompreisen und Förderung ab. Das verbindliche Angebot folgt nach der Dachprüfung. Luftbilder: Google sowie Esri, Maxar, Earthstar Geographics. Dachdaten: Google Solar API. Adresssuche: Photon, OpenStreetMap-Mitwirkende.</p>
         </div>
       </footer>
     </div>

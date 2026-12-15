@@ -35,6 +35,7 @@ const AuthenticatedApp = () => {
   return (
     <Routes>
       <Route path="/" element={<SolarFunnel />} />
+      <Route path="/demo" element={<SolarFunnel />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

@@ -411,3 +411,6 @@ a.pv-gbadge:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255
 @media (max-width: 640px) {
   .pv-map-pill { left: 12px; transform: none; max-width: calc(100% - 70px); padding: 9px 14px; }
 }
+
+/* Sales demo mark (only at /demo) */
+.pv-demo-badge { margin-left: 4px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #ffb02e; background: rgba(255,176,46,.12); border: 1px solid rgba(255,176,46,.35); }
