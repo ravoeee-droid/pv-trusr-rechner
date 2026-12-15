@@ -16,6 +16,9 @@ import StepContact from '@/components/pv/StepContact';
 import { Check, SunMark, stepMotion } from '@/components/pv/ui';
 import { Advisor, InsightToast } from '@/components/pv/trust';
 import { BRAND, IS_DEMO } from '@/lib/brand';
+import { buildReport } from '@/lib/report';
+import Report from '@/components/pv/Report';
+import confetti from 'canvas-confetti';
 import '@/components/pv/pv.css';
 
 const STEPS = ['Adresse', 'Dach', 'Verbrauch', 'Extras', 'Ergebnis', 'Angebot'];
@@ -90,6 +93,15 @@ export default function SolarFunnel() {
     [faces, consumption, st.extras, st.usage.price, st.growth],
   );
   const pkg = packages.find((p) => p.id === st.packageId) || packages.find((p) => p.recommended) || packages[0];
+  const report = useMemo(() => (pkg && pkg.kwh > 0 ? buildReport(pkg) : null), [pkg]);
+
+  // Thank-you screen: the report unlocks with a short burst of confetti.
+  const finish = (reportPlz) => {
+    patch({ done: true, reportPlz });
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const colors = ['#ffb02e', '#ff7a1a', '#f5f5f7', '#5ee0a0'];
+    confetti({ particleCount: 90, spread: 75, startVelocity: 42, origin: { y: 0.35 }, colors, zIndex: 1040, disableForReducedMotion: true });
+  };
 
   const preview = useMemo(
     () => calculateSavings({ productionKwh: sum.kwh, kwp: sum.kwp, consumptionKwh: consumption, heatPump: st.extras.heatPump, ev: st.extras.ev, battery: false, price: st.usage.price, growth: st.growth }),
@@ -168,7 +180,7 @@ export default function SolarFunnel() {
       funnel_step_completed: 6,
     };
     // The sales demo shows the thank-you screen without saving anything or sending mail.
-    if (IS_DEMO) { await new Promise((r) => setTimeout(r, 700)); patch({ done: true }); return; }
+    if (IS_DEMO) { await new Promise((r) => setTimeout(r, 700)); finish(contact.plz); return; }
     await base44.entities.SolarLead.create(lead);
     try {
       await base44.integrations.Core.SendEmail({
@@ -188,7 +200,7 @@ export default function SolarFunnel() {
 <p style="color:#888;font-size:12px">Modellrechnung, keine Zusage. Das verbindliche Angebot folgt nach der Dachprüfung.</p>`,
       });
     } catch { /* the lead is saved; a failed confirmation mail must not block the customer */ }
-    patch({ done: true });
+    finish(contact.plz);
   };
 
   const plz = st.place?.address.match(/\b\d{5}\b/)?.[0] || '';
@@ -219,7 +231,8 @@ export default function SolarFunnel() {
             <motion.div key="done" {...stepMotion} className="pv-wrap pv-done">
               <div className="ok"><Check size={34} /></div>
               <h1 className="pv-grad-white">Danke. Deine Anfrage ist da.</h1>
-              <p>Wir prüfen dein Dach und melden uns innerhalb von 24 Stunden. Eine Zusammenfassung ist per E-Mail unterwegs.</p>
+              <p>Wir prüfen dein Dach und melden uns innerhalb von 24 Stunden.{IS_DEMO ? '' : ' Eine Zusammenfassung ist per E-Mail unterwegs.'}</p>
+              {report && <div className="pv-done-report"><Report report={report} plz={st.reportPlz} /></div>}
               <div style={{ maxWidth: 460, margin: '32px auto 0', textAlign: 'left' }}><Advisor compact /></div>
               <button type="button" className="pv-ghost" style={{ marginTop: 28 }} onClick={() => { sessionStorage.removeItem(STORE); setSt(initialState); }}>
                 Neue Berechnung starten
@@ -271,7 +284,7 @@ export default function SolarFunnel() {
               onNext={next}
             />
           ) : st.step === 5 && pkg ? (
-            <StepContact key="contact" pkg={pkg} initialPlz={plz} onSubmit={submitLead} />
+            <StepContact key="contact" pkg={pkg} report={report} initialPlz={plz} onSubmit={submitLead} />
           ) : (
             autoWaiting ? (
             <div key="waiting" className="pv-wrap pv-step pv-waiting"><span className="pv-spark" aria-hidden="true" />Dein Dach wird geladen …</div>

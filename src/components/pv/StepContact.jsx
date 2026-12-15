@@ -5,10 +5,11 @@ import { fmt } from '@/lib/savings';
 import { stepMotion } from './ui';
 import { Advisor, GoogleBadge, Promises } from './trust';
 import { BRAND } from '@/lib/brand';
+import Report from './Report';
 
 const empty = { name: '', phone: '', email: '', plz: '', consent: false };
 
-export default function StepContact({ pkg, initialPlz, onSubmit }) {
+export default function StepContact({ pkg, report, initialPlz, onSubmit }) {
   const [f, setF] = useState({ ...empty, plz: initialPlz || '' });
   const [err, setErr] = useState({});
   const [busy, setBusy] = useState(false);
@@ -53,8 +54,9 @@ export default function StepContact({ pkg, initialPlz, onSubmit }) {
           <p className="pv-eyebrow">Letzter Schritt</p>
           <h2 style={{ fontSize: 'clamp(34px, 5vw, 56px)' }}>Lass dir die Zahlen für dein Dach bestätigen.</h2>
           <p className="pv-muted" style={{ fontSize: 19, marginTop: 16, maxWidth: '36ch', lineHeight: 1.4 }}>
-            Der Rechner arbeitet mit deinem eingezeichneten Dach und Durchschnittswerten. Wir prüfen den Rest und nennen dir einen Festpreis.
+            Der Rechner arbeitet mit deinem Dach und Durchschnittswerten. Wir prüfen den Rest und nennen dir einen Festpreis.
           </p>
+          {report && <div style={{ marginTop: 28 }}><Report report={report} plz={f.plz.trim().length === 5 ? f.plz.trim() : initialPlz} locked /></div>}
           <div style={{ marginTop: 28 }}><Advisor /></div>
           <ol className="pv-list">
             <li><span className="n">1</span><div><b>Du sendest deine Daten</b><span>Dein Dach und deine Auswahl sind schon dabei.</span></div></li>
@@ -81,7 +83,7 @@ export default function StepContact({ pkg, initialPlz, onSubmit }) {
           {sendError && <p className="pv-err" role="alert" style={{ marginBottom: 12 }}>{sendError}</p>}
           <button className="pv-btn wide" type="submit" disabled={busy}>
             {busy && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
-            {busy ? 'Wird gesendet' : 'Kostenloses Angebot anfordern'}
+            {busy ? 'Wird gesendet' : report ? 'Angebot anfordern und Report freischalten' : 'Kostenloses Angebot anfordern'}
           </button>
           <p className="pv-fine">Unverbindlich · Kostenlos · Rückmeldung in 24 Stunden</p>
           <div className="pv-form-trust"><GoogleBadge compact /></div>
