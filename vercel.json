@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/apps/:path*", "destination": "https://dashing-solar-trust-flow.base44.app/api/apps/:path*" },
+    { "source": "/api/app-logs/:path*", "destination": "https://dashing-solar-trust-flow.base44.app/api/app-logs/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

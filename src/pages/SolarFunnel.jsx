@@ -1,0 +1,244 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ChevronLeft, Sun, TrendingUp } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { baseYieldForLatitude } from '@/lib/roofGeometry';
+import { deriveFace, totals } from '@/lib/roofModel';
+import { buildPackages } from '@/lib/packages';
+import { ASSUMPTIONS, HOUSEHOLD, calculateSavings, fmt } from '@/lib/savings';
+import StepAddress from '@/components/pv/StepAddress';
+import StepRoof from '@/components/pv/StepRoof';
+import StepUsage, { consumptionOf } from '@/components/pv/StepUsage';
+import StepExtras from '@/components/pv/StepExtras';
+import StepResult from '@/components/pv/StepResult';
+import StepContact from '@/components/pv/StepContact';
+import { Check, SunMark, stepMotion } from '@/components/pv/ui';
+import { Advisor, InsightToast } from '@/components/pv/trust';
+import '@/components/pv/pv.css';
+
+const STEPS = ['Adresse', 'Dach', 'Verbrauch', 'Extras', 'Ergebnis', 'Angebot'];
+const STORE = 'pv-trust-funnel-v2';
+
+const initialState = {
+  step: 0,
+  place: null, // { address, lat, lng }
+  faces: [],
+  usage: { persons: 4, mode: 'bill', bill: HOUSEHOLD[4].bill, kwh: HOUSEHOLD[4].kwh, price: ASSUMPTIONS.defaultPrice },
+  extras: { heatPump: false, ev: false },
+  growth: ASSUMPTIONS.defaultGrowth,
+  packageId: null,
+  done: false,
+};
+
+function load() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(STORE) || 'null');
+    if (s && typeof s === 'object') return { ...initialState, ...s, done: false };
+  } catch { /* storage unavailable */ }
+  return initialState;
+}
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export default function SolarFunnel() {
+  const [st, setSt] = useState(load);
+  const patch = (p) => setSt((s) => ({ ...s, ...(typeof p === 'function' ? p(s) : p) }));
+  const setter = (key) => (v) => patch((s) => ({ [key]: typeof v === 'function' ? v(s[key]) : v }));
+
+  useEffect(() => {
+    try { sessionStorage.setItem(STORE, JSON.stringify({ ...st, done: false })); } catch { /* ignore */ }
+  }, [st]);
+
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [st.step, st.done]);
+
+  const baseYield = st.place ? baseYieldForLatitude(st.place.lat) : 1000;
+  const faces = useMemo(() => st.faces.map((f) => deriveFace(f, baseYield)), [st.faces, baseYield]);
+  const sum = totals(faces);
+  const consumption = consumptionOf(st.usage);
+
+  const packages = useMemo(
+    () => buildPackages({ faces, consumptionKwh: consumption, extras: st.extras, price: st.usage.price, growth: st.growth }),
+    [faces, consumption, st.extras, st.usage.price, st.growth],
+  );
+  const pkg = packages.find((p) => p.id === st.packageId) || packages.find((p) => p.recommended) || packages[0];
+
+  const preview = useMemo(
+    () => calculateSavings({ productionKwh: sum.kwh, kwp: sum.kwp, consumptionKwh: consumption, heatPump: st.extras.heatPump, ev: st.extras.ev, battery: false, price: st.usage.price, growth: st.growth }),
+    [sum.kwh, sum.kwp, consumption, st.extras, st.usage.price, st.growth],
+  );
+
+  const go = (step) => patch({ step });
+  const [insight, setInsight] = useState(null);
+  const closeInsight = useCallback(() => setInsight(null), []);
+
+  // A fact from the customer's own numbers, shown after leaving a step.
+  const insightAfter = (step) => {
+    if (step === 1 && sum.count) {
+      const homes = sum.kwh / HOUSEHOLD[4].kwh;
+      return {
+        icon: <Sun size={22} />,
+        title: `${sum.count} Module passen auf dein Dach.`,
+        text: homes >= 1
+          ? `Rund ${fmt.int(Math.round(sum.kwh / 100) * 100)} kWh im Jahr. So viel braucht ${fmt.one(homes).replace(',0', '')}-mal ein typischer 4-Personen-Haushalt.`
+          : `Rund ${fmt.int(Math.round(sum.kwh / 100) * 100)} kWh im Jahr, ${fmt.int(homes * 100)} % von dem, was ein typischer 4-Personen-Haushalt braucht.`,
+      };
+    }
+    if (step === 2) {
+      return {
+        icon: <TrendingUp size={22} />,
+        title: `Ohne Solar zahlst du in 25 Jahren rund ${fmt.eur(preview.without25)} für Strom.`,
+        text: `Bei ${fmt.one(st.growth)} % Preisanstieg pro Jahr. Gleich siehst du, wie viel davon dein Dach übernimmt.`,
+      };
+    }
+    return null;
+  };
+
+  const next = () => {
+    setInsight(insightAfter(st.step));
+    go(Math.min(st.step + 1, STEPS.length - 1));
+  };
+  const back = () => { setInsight(null); go(Math.max(0, st.step - 1)); };
+
+  const submitLead = async (contact) => {
+    const r = pkg.calc;
+    const main = faces.filter((f) => f.closed && f.count).sort((a, b) => b.count - a.count)[0];
+    const lead = {
+      ...contact,
+      address: st.place.address,
+      lat: st.place.lat,
+      lng: st.place.lng,
+      roof_faces: JSON.stringify(faces.filter((f) => f.closed).map((f) => ({
+        manual: !!f.manual, points: f.manual ? undefined : f.points, area_m2: Math.round(f.realArea), pitch: f.pitch,
+        direction: f.direction, azimuth: Math.round(f.azimuth), modules: f.count,
+      }))),
+      roof_area_m2: Math.round(sum.area),
+      roof_segments: faces.filter((f) => f.closed).length,
+      roof_orientation: main?.direction,
+      roof_pitch: main?.pitch,
+      roof_type: main?.flat ? 'flachdach' : 'schraegdach',
+      household_size: st.usage.persons,
+      monthly_bill_eur: st.usage.mode === 'bill' ? st.usage.bill : Math.round((st.usage.kwh * st.usage.price) / 12),
+      electricity_price_ct: Math.round(st.usage.price * 100),
+      annual_consumption_kwh: Math.round(r.consumptionKwh),
+      has_heatpump: st.extras.heatPump,
+      has_ev: st.extras.ev,
+      has_battery: pkg.battery,
+      battery_kwh: r.batteryKwh,
+      selected_package: pkg.id,
+      panels_count: pkg.count,
+      system_size_kwp: Math.round(pkg.kwp * 100) / 100,
+      annual_production_kwh: Math.round(pkg.kwh),
+      annual_savings_eur: Math.round(r.year1),
+      payback_years: r.payback === null ? null : Math.round(r.payback * 10) / 10,
+      lifetime_gain_eur: Math.round(r.gain25),
+      total_investment_eur: Math.round(r.invest),
+      co2_savings_kg: Math.round(r.co2Tons * 1000),
+      score: Math.round(r.year1 / 10 + pkg.kwp * 3 + (st.extras.heatPump ? 20 : 0) + (st.extras.ev ? 15 : 0) + (pkg.battery ? 10 : 0)),
+      status: 'new',
+      funnel_step_completed: 6,
+    };
+    await base44.entities.SolarLead.create(lead);
+    try {
+      await base44.integrations.Core.SendEmail({
+        to: contact.email,
+        subject: 'Deine Solar-Berechnung von PV-Trust',
+        body: `<p>Hallo ${esc(contact.name.split(' ')[0])},</p>
+<p>danke für deine Anfrage. Hier sind deine Zahlen auf einen Blick:</p>
+<ul>
+<li>Adresse: ${esc(st.place.address)}</li>
+<li>Paket: ${esc(pkg.name)} mit ${pkg.count} Modulen (${esc(fmt.one(pkg.kwp))} kWp)</li>
+<li>Ertrag: etwa ${esc(fmt.int(Math.round(pkg.kwh / 10) * 10))} kWh im Jahr</li>
+<li>Ersparnis im ersten Jahr: etwa ${esc(fmt.eur(r.year1))}</li>
+<li>Investition: etwa ${esc(fmt.eur(r.invest))}</li>
+</ul>
+<p>Wir prüfen dein Dach und melden uns innerhalb von 24 Stunden mit einem Festpreis-Angebot.</p>
+<p>Sonnige Grüße<br>Dein PV-Trust Team</p>
+<p style="color:#888;font-size:12px">Modellrechnung, keine Zusage. Das verbindliche Angebot folgt nach der Dachprüfung.</p>`,
+      });
+    } catch { /* the lead is saved; a failed confirmation mail must not block the customer */ }
+    patch({ done: true });
+  };
+
+  const plz = st.place?.address.match(/\b\d{5}\b/)?.[0] || '';
+
+  return (
+    <div className="pv">
+      <header className="pv-top">
+        <div className="pv-wrap pv-top-in">
+          <div className="pv-brand"><SunMark /><span className="nm">PV-Trust</span></div>
+          {!st.done && (
+            <nav className="pv-steps" aria-label="Fortschritt">
+              {STEPS.map((s, i) => (
+                <div key={s} className={`pv-seg${i < st.step ? ' done' : ''}${i === st.step ? ' now' : ''}`} aria-current={i === st.step ? 'step' : undefined}>
+                  <i /><span>{s}</span>
+                </div>
+              ))}
+            </nav>
+          )}
+          <button type="button" className="pv-back" onClick={back} disabled={st.step === 0 || st.done} aria-label="Zurück zum vorigen Schritt">
+            <ChevronLeft size={18} aria-hidden="true" />Zurück
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <AnimatePresence mode="wait">
+          {st.done ? (
+            <motion.div key="done" {...stepMotion} className="pv-wrap pv-done">
+              <div className="ok"><Check size={34} /></div>
+              <h1 className="pv-grad-white">Danke. Deine Anfrage ist da.</h1>
+              <p>Wir prüfen dein Dach und melden uns innerhalb von 24 Stunden. Eine Zusammenfassung ist per E-Mail unterwegs.</p>
+              <div style={{ maxWidth: 460, margin: '32px auto 0', textAlign: 'left' }}><Advisor compact /></div>
+              <button type="button" className="pv-ghost" style={{ marginTop: 28 }} onClick={() => { sessionStorage.removeItem(STORE); setSt(initialState); }}>
+                Neue Berechnung starten
+              </button>
+            </motion.div>
+          ) : st.step === 0 || !st.place ? (
+            <StepAddress
+              key="address"
+              initial={st.place?.address}
+              onDone={(place) => patch((s) => ({
+                place,
+                faces: s.place && s.place.address === place.address ? s.faces : [],
+                step: 1,
+              }))}
+            />
+          ) : st.step === 1 ? (
+            <StepRoof key="roof" data={st.place} faces={st.faces} setFaces={setter('faces')} baseYield={baseYield} onNext={next} />
+          ) : st.step === 2 ? (
+            <StepUsage key="usage" usage={st.usage} setUsage={setter('usage')} onNext={next} />
+          ) : st.step === 3 ? (
+            <StepExtras key="extras" extras={st.extras} setExtras={setter('extras')} preview={preview} onNext={next} />
+          ) : st.step === 4 && pkg ? (
+            <StepResult
+              key="result"
+              data={st.place}
+              faces={faces}
+              packages={packages}
+              selectedId={pkg.id}
+              onSelect={(id) => patch({ packageId: id })}
+              usage={st.usage}
+              setUsage={setter('usage')}
+              growth={st.growth}
+              setGrowth={setter('growth')}
+              onNext={next}
+            />
+          ) : st.step === 5 && pkg ? (
+            <StepContact key="contact" pkg={pkg} initialPlz={plz} onSubmit={submitLead} />
+          ) : (
+            <StepRoof key="roof-fallback" data={st.place} faces={st.faces} setFaces={setter('faces')} baseYield={baseYield} onNext={next} />
+          )}
+        </AnimatePresence>
+      </main>
+
+      <InsightToast insight={insight} onClose={closeInsight} />
+
+      <footer className="pv-legal">
+        <div className="pv-wrap">
+          <p>PV-Trust · by Digitale Gewinner</p>
+          <p>Alle Zahlen sind eine Modellrechnung auf Basis deines eingezeichneten Dachs und der genannten Annahmen und keine Zusage. Ertrag und Kosten hängen auch von Verschattung, Statik, Wetter, Strompreisen und Förderung ab. Das verbindliche Angebot folgt nach der Dachprüfung. Satellitenbild: Esri, Maxar, Earthstar Geographics. Adresssuche: Photon, OpenStreetMap-Mitwirkende.</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

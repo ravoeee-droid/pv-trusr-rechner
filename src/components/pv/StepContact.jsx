@@ -1,0 +1,91 @@
+import { useState } from 'react';
+import { motion } from 'framer-motion';
+import { Loader2 } from 'lucide-react';
+import { fmt } from '@/lib/savings';
+import { stepMotion } from './ui';
+import { Advisor, GoogleBadge, Promises } from './trust';
+
+const empty = { name: '', phone: '', email: '', plz: '', consent: false };
+
+export default function StepContact({ pkg, initialPlz, onSubmit }) {
+  const [f, setF] = useState({ ...empty, plz: initialPlz || '' });
+  const [err, setErr] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [sendError, setSendError] = useState('');
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const n = {};
+    if (f.name.trim().length < 2) n.name = 'Bitte gib deinen Namen ein.';
+    if (f.phone.replace(/\D/g, '').length < 6) n.phone = 'Bitte gib eine Telefonnummer ein, unter der wir dich erreichen.';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(f.email.trim())) n.email = 'Bitte gib eine gültige E-Mail-Adresse ein.';
+    if (!/^\d{5}$/.test(f.plz.trim())) n.plz = 'Bitte gib eine fünfstellige Postleitzahl ein.';
+    if (!f.consent) n.consent = 'Bitte stimme der Kontaktaufnahme zu.';
+    setErr(n);
+    if (Object.keys(n).length) {
+      document.getElementById(`pv-f-${Object.keys(n)[0]}`)?.focus();
+      return;
+    }
+    setBusy(true);
+    setSendError('');
+    try {
+      await onSubmit({ name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim(), plz: f.plz.trim() });
+    } catch {
+      setSendError('Das Senden hat nicht geklappt. Bitte prüf deine Verbindung und versuch es noch einmal.');
+      setBusy(false);
+    }
+  };
+
+  const field = (k, label, type, auto, ph, extra = {}) => (
+    <div className="pv-field">
+      <label htmlFor={`pv-f-${k}`}>{label}</label>
+      <input id={`pv-f-${k}`} type={type} autoComplete={auto} placeholder={ph} value={f[k]} onChange={set(k)} aria-invalid={!!err[k]} aria-describedby={err[k] ? `pv-e-${k}` : undefined} {...extra} />
+      {err[k] && <div className="err" id={`pv-e-${k}`}>{err[k]}</div>}
+    </div>
+  );
+
+  return (
+    <motion.div {...stepMotion} className="pv-wrap pv-step">
+      <div className="pv-offer">
+        <div>
+          <p className="pv-eyebrow">Letzter Schritt</p>
+          <h2 style={{ fontSize: 'clamp(34px, 5vw, 56px)' }}>Lass dir die Zahlen für dein Dach bestätigen.</h2>
+          <p className="pv-muted" style={{ fontSize: 19, marginTop: 16, maxWidth: '36ch', lineHeight: 1.4 }}>
+            Der Rechner arbeitet mit deinem eingezeichneten Dach und Durchschnittswerten. Wir prüfen den Rest und nennen dir einen Festpreis.
+          </p>
+          <div style={{ marginTop: 28 }}><Advisor /></div>
+          <ol className="pv-list">
+            <li><span className="n">1</span><div><b>Du sendest deine Daten</b><span>Dein Dach und deine Auswahl sind schon dabei.</span></div></li>
+            <li><span className="n">2</span><div><b>Wir prüfen dein Dach</b><span>Verschattung, Statik und Zählerschrank, ohne dass du zu Hause sein musst.</span></div></li>
+            <li><span className="n">3</span><div><b>Du bekommst dein Angebot</b><span>Rückmeldung in 24 Stunden. Kostenlos und unverbindlich.</span></div></li>
+          </ol>
+          <Promises />
+        </div>
+        <form className="pv-card" onSubmit={submit} noValidate style={{ padding: 28 }}>
+          <div className="pv-sumchips">
+            <span>{pkg.name}</span>
+            <span>{pkg.count} Module · {fmt.one(pkg.kwp)} kWp</span>
+            <span>ca. {fmt.eur(pkg.calc.year1)} im 1. Jahr</span>
+          </div>
+          {field('name', 'Name', 'text', 'name', 'Vor- und Nachname')}
+          {field('phone', 'Telefon', 'tel', 'tel', '0171 1234567')}
+          {field('email', 'E-Mail', 'email', 'email', 'name@beispiel.de')}
+          {field('plz', 'Postleitzahl des Hauses', 'text', 'postal-code', '80331', { inputMode: 'numeric', maxLength: 5 })}
+          <div className="pv-consent">
+            <input id="pv-f-consent" type="checkbox" checked={f.consent} onChange={set('consent')} aria-invalid={!!err.consent} />
+            <label htmlFor="pv-f-consent">Ich bin einverstanden, dass PV-Trust mich zu meinem Angebot per Telefon oder E-Mail kontaktiert. Das kann ich jederzeit widerrufen.</label>
+          </div>
+          {err.consent && <div className="pv-field"><div className="err" style={{ marginTop: -10 }}>{err.consent}</div></div>}
+          {sendError && <p className="pv-err" role="alert" style={{ marginBottom: 12 }}>{sendError}</p>}
+          <button className="pv-btn wide" type="submit" disabled={busy}>
+            {busy && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
+            {busy ? 'Wird gesendet' : 'Kostenloses Angebot anfordern'}
+          </button>
+          <p className="pv-fine">Unverbindlich · Kostenlos · Rückmeldung in 24 Stunden</p>
+          <div className="pv-form-trust"><GoogleBadge compact /></div>
+        </form>
+      </div>
+    </motion.div>
+  );
+}
