@@ -188,7 +188,7 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
       </section>
 
       <div className="pv-tiles pv-sec">
-        <div className="pv-tile"><div className="k">Du deckst selbst</div><div className="v"><Num value={r.autarky * 100} format={fmt.int} /><small> % deines Stroms</small></div><p>{Math.round(r.selfRate * 100)} % deines Solarstroms nutzt du selbst, den Rest speist du für {fmt.one(r.feedIn * 100)} ct/kWh ein.</p></div>
+        <div className="pv-tile"><div className="k">Strom vom eigenen Dach</div><div className="v"><Num value={r.autarky * 100} format={fmt.int} /><small> %</small></div><p>{Math.round(r.selfRate * 100)} % deines Solarstroms nutzt du selbst, den Rest speist du für {fmt.one(r.feedIn * 100)} ct/kWh ein.</p></div>
         <div className="pv-tile"><div className="k">Dein Solarstrom kostet</div><div className="v"><Num value={r.lcoeCt} format={fmt.one} /><small> ct/kWh</small></div><p>Netzstrom kostet dich heute {Math.round(usage.price * 100)} ct und wird teurer. Dein eigener Strom bleibt 25 Jahre bei diesem Preis.</p></div>
         <div className="pv-tile"><div className="k">Ohne Solar zahlst du in 25 Jahren</div><div className="v"><Num value={r.without25} format={fmt.eur} /></div><p>Für {fmt.int(Math.round(r.consumptionKwh / 100) * 100)} kWh im Jahr, wenn der Strompreis um {fmt.one(growth)} % pro Jahr steigt.</p></div>
         <div className="pv-tile"><div className="k">Ertrag pro Jahr</div><div className="v"><Num value={pkg.kwh} format={(v) => fmt.int(Math.round(v / 10) * 10)} /><small> kWh</small></div><p>{pkg.count} Module mit zusammen {fmt.one(pkg.kwp)} kWp auf deinem Dach.</p></div>
