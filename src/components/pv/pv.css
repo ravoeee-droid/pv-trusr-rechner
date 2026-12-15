@@ -474,3 +474,58 @@ a.pv-gbadge:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255
 .pv-share { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
 .pv-legal-links { display: flex; gap: 18px; flex-wrap: wrap; }
 .pv-legal-links a, .pv-consent a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- phone polish ---------- */
+.pv-search-box input:focus-visible { outline: none; }
+.pv-footer-cta .sum .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-footer-cta .sum .v small { font-size: 0.7em; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.pv-footer-cta { transition: transform 0.3s cubic-bezier(.2,.8,.2,1), opacity 0.3s; }
+.pv-footer-cta.gone { transform: translateY(110%); opacity: 0; pointer-events: none; }
+.pv-offer-form { padding: 28px; }
+.pv-dots { display: none; }
+.pv-mobile-only { display: none; }
+@media (max-width: 980px) {
+  .pv-mobile-only { display: block; }
+}
+@media (max-width: 640px) {
+  .pv-hide-sm { display: none; }
+  /* toast above the bottom bar instead of over the headline */
+  .pv-toast-wrap { top: auto; bottom: calc(86px + env(safe-area-inset-bottom)); padding: 0 12px; }
+  .pv-toast { padding: 10px 14px 10px 10px; gap: 12px; border-radius: 18px; }
+  .pv-toast .ic { width: 36px; height: 36px; border-radius: 11px; }
+  .pv-toast b { font-size: 14.5px; }
+  .pv-toast span span { font-size: 13px; }
+  /* bottom bar */
+  .pv-footer-cta { padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .pv-footer-cta .pv-wrap { gap: 12px; }
+  .pv-footer-cta .sum .v { font-size: 18px; }
+  .pv-footer-cta .pv-btn { padding-left: 24px; padding-right: 24px; }
+  /* persons */
+  .pv-opt { padding: 12px 2px; gap: 4px; }
+  .pv-opt small { font-size: 11px; letter-spacing: -0.01em; }
+  /* roof faces */
+  .pv-face-head { padding: 14px; gap: 10px; min-height: 60px; }
+  .pv-face-head .t { font-size: 16px; }
+  .pv-face-head .d { font-size: 12.5px; }
+  .pv-face-head .c { font-size: 15px; }
+  .pv-face-head .c small { font-size: 12px; }
+  /* packages: swipe */
+  .pv-pkgs { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; gap: 12px; margin-left: -20px; margin-right: -20px; padding: 14px 20px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .pv-pkgs::-webkit-scrollbar { display: none; }
+  .pv-pkgs > .pv-pkg { flex: 0 0 86%; scroll-snap-align: start; }
+  .pv-pkg { padding: 22px 18px 16px; }
+  .pv-pkg:hover { transform: none; }
+  .pv-pkg .yr { font-size: 30px; }
+  .pv-dots { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+  .pv-dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.25); transition: width 0.25s, background 0.25s; cursor: pointer; }
+  .pv-dots button.on { width: 22px; background: var(--sun); }
+  /* key figures: two per row */
+  .pv-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pv-tile { padding: 16px; border-radius: 20px; }
+  .pv-tile .k { font-size: 13px; line-height: 1.3; }
+  .pv-tile .v, .pv-tile .v.pv-grad-sun { font-size: 28px; }
+  .pv-tile .v small { font-size: 14px; }
+  .pv-tile p { font-size: 12.5px; margin-top: 8px; }
+  /* contact */
+  .pv-offer-form { padding: 22px 18px; }
+}

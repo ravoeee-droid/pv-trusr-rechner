@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Share2, Check as CheckIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { MapContainer, TileLayer, Polygon, useMap } from 'react-leaflet';
@@ -93,6 +93,22 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
   useCelebrate();
   const payTxt = r.payback === null ? 'über 25 J.' : `${fmt.one(r.payback)} J.`;
 
+  // On phones the packages are a swipeable row. Start on the chosen package and show dots.
+  const rowRef = useRef(null);
+  const [slide, setSlide] = useState(0);
+  const cardStep = (el) => (el.children[1] ? el.children[1].offsetLeft - el.children[0].offsetLeft : el.clientWidth);
+  useEffect(() => {
+    const el = rowRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 4) return;
+    const i = Math.max(0, packages.findIndex((p) => p.id === pkg.id));
+    el.scrollLeft = i * cardStep(el);
+    setSlide(i);
+    // only when the step opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const onRowScroll = (e) => setSlide(Math.round(e.currentTarget.scrollLeft / cardStep(e.currentTarget)));
+  const goSlide = (i) => { const el = rowRef.current; if (el) el.scrollTo({ left: i * cardStep(el), behavior: 'smooth' }); };
+
   const rows = [
     ['Modul', `${MODULE.wattPeak} Watt, ${MODULE.heightM} × ${MODULE.widthM} m`],
     ['Randabstand auf dem Dach', `${fmt.int(SETBACK_M * 100)} cm`],
@@ -133,7 +149,7 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
       <section className="pv-sec">
         <h2>Wähle dein Paket.</h2>
         <p>Alle Pakete sind für dein Dach gerechnet. Die Empfehlung ist das Paket mit dem größten Vorteil nach 25 Jahren.</p>
-        <div className="pv-sec-body pv-pkgs" role="radiogroup" aria-label="Pakete">
+        <div className="pv-sec-body pv-pkgs" role="radiogroup" aria-label="Pakete" ref={rowRef} onScroll={onRowScroll}>
           {packages.map((p) => (
             <button
               key={p.id}
@@ -157,6 +173,9 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
               </span>
             </button>
           ))}
+        </div>
+        <div className="pv-dots" aria-hidden="true">
+          {packages.map((p, i) => <button key={p.id} type="button" tabIndex={-1} className={i === slide ? 'on' : ''} onClick={() => goSlide(i)} />)}
         </div>
       </section>
 
@@ -200,7 +219,7 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
 
       <div className="pv-footer-cta">
         <div className="pv-wrap">
-          <div className="sum"><div className="k">{pkg.name}</div><div className="v">{fmt.eur(r.year1)} / Jahr</div></div>
+          <div className="sum"><div className="k">{pkg.name}</div><div className="v">{fmt.eur(r.year1)}<small> / Jahr</small></div></div>
           <button type="button" className="pv-btn" onClick={onNext}>Angebot anfordern</button>
         </div>
       </div>

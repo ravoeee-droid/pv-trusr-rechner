@@ -228,6 +228,8 @@ export function Promises() {
 
 /** Small message that slides in after a step, with a fact from the customer's own numbers. */
 export function InsightToast({ insight, onClose }) {
+  // On phones the toast sits above the bottom bar, so it never covers the headline.
+  const fromBelow = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches;
   useEffect(() => {
     if (!insight) return undefined;
     const t = setTimeout(onClose, 6000);
@@ -242,9 +244,9 @@ export function InsightToast({ insight, onClose }) {
             key={insight.title}
             className="pv-toast"
             onClick={onClose}
-            initial={{ opacity: 0, y: -24, scale: 0.96 }}
+            initial={{ opacity: 0, y: fromBelow ? 24 : -24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 380, damping: 28, delay: 0.35 } }}
-            exit={{ opacity: 0, y: -12, transition: { duration: 0.2 } }}
+            exit={{ opacity: 0, y: fromBelow ? 12 : -12, transition: { duration: 0.2 } }}
           >
             <span className="ic" aria-hidden="true">{insight.icon}</span>
             <span><b>{insight.title}</b><span>{insight.text}</span></span>

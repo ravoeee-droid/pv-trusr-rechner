@@ -145,7 +145,7 @@ export default function RoofAuto({ data, solar, segments, enabled, setEnabled, f
                     <span className="pv-face-head" style={{ pointerEvents: 'none' }}>
                       <span className="sw" aria-hidden="true" />
                       <span>
-                        <span className="t" style={{ display: 'block' }}>Dachfläche {i + 1} · {s.direction}</span>
+                        <span className="t" style={{ display: 'block' }}><span className="pv-hide-sm">Dachfläche {i + 1} · </span>{s.direction}</span>
                         <span className="d" style={{ display: 'block' }}>{s.flat ? 'flach' : `${s.pitch}° Neigung`} · {fmt.int(s.area)} m² · {fmt.int(s.kwhPerKwp)} kWh je kWp</span>
                       </span>
                       <span className="c">{s.panels.length} Module<small>{fmt.one(kwp)} kWp</small></span>

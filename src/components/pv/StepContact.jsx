@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Loader2 } from 'lucide-react';
 import { fmt } from '@/lib/savings';
@@ -36,6 +36,19 @@ export default function StepContact({ pkg, report, initialPlz, onSubmit }) {
   const [err, setErr] = useState({});
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState('');
+  const formRef = useRef(null);
+  const [formSeen, setFormSeen] = useState(false);
+  useEffect(() => {
+    const el = formRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(([e]) => setFormSeen(e.isIntersecting), { rootMargin: '0px 0px -30% 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const toForm = () => {
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => document.getElementById('pv-f-name')?.focus({ preventScroll: true }), 450);
+  };
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
   const submit = async (e) => {
@@ -83,7 +96,7 @@ export default function StepContact({ pkg, report, initialPlz, onSubmit }) {
           </p>
           {report && <div style={{ marginTop: 28 }}><Report report={report} plz={plz} locked /></div>}
         </div>
-        <form className="pv-card" onSubmit={submit} noValidate style={{ padding: 28 }}>
+        <form className="pv-card pv-offer-form" onSubmit={submit} noValidate ref={formRef}>
           <div className="pv-sumchips">
             <span>{pkg.name}</span>
             <span>{pkg.count} Module · {fmt.one(pkg.kwp)} kWp</span>
@@ -116,6 +129,12 @@ export default function StepContact({ pkg, report, initialPlz, onSubmit }) {
             <li><span className="n">3</span><div><b>Du bekommst dein Angebot</b><span>Rückmeldung in 24 Stunden. Kostenlos und unverbindlich.</span></div></li>
           </ol>
           <Promises />
+        </div>
+            </div>
+      <div className={`pv-footer-cta pv-mobile-only${formSeen ? ' gone' : ''}`} aria-hidden={formSeen}>
+        <div className="pv-wrap">
+          <div className="sum"><div className="k">{report ? 'Dein Solar-Report' : pkg.name}</div><div className="v">{report ? '3 Auswertungen' : `${fmt.eur(pkg.calc.year1)} / Jahr`}</div></div>
+          <button type="button" className="pv-btn" onClick={toForm} tabIndex={formSeen ? -1 : 0}>{report ? 'Freischalten' : 'Angebot anfordern'}</button>
         </div>
       </div>
     </motion.div>
