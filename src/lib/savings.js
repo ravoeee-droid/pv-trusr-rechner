@@ -37,15 +37,32 @@ export function recommendedBatteryKwh(consumptionKwh) {
  *  heatPump, ev, battery  booleans
  *  price          €/kWh, growth  % per year
  */
+/**
+ * Share of the yearly consumption covered directly by solar power, without a battery.
+ * It grows with the system size per consumption but levels off, because at night and in
+ * winter even a large roof delivers little: about 20 % at 0.5 kWp per 1,000 kWh,
+ * 30 % at 1 kWp, 37 % at 2 kWp and just under 40 % for very large systems
+ * (in line with simulations such as the HTW Berlin "Unabhängigkeitsrechner").
+ * An e-car charged at home and a heat pump raise it a little.
+ */
+export function directCoverage(kwp, consumptionKwh, ev, heatPump) {
+  if (!kwp || !consumptionKwh) return 0;
+  const perMwh = kwp / (consumptionKwh / 1000);
+  const base = 0.391 * (1 - Math.exp(-1.456 * perMwh));
+  return base * (1 + (ev ? 0.12 : 0) + (heatPump ? 0.08 : 0));
+}
+
 export function calculateSavings(s) {
   const A = ASSUMPTIONS;
   const cons = s.consumptionKwh + (s.heatPump ? A.heatPumpKwh : 0) + (s.ev ? A.evKwh : 0);
   const prod = Math.max(0, s.productionKwh);
-  const directShare = 0.34 + (s.ev ? 0.05 : 0) + (s.heatPump ? 0.04 : 0);
-  const direct = Math.min(prod * 0.6, cons * directShare);
+  const direct = Math.min(prod * 0.8, cons * directCoverage(s.kwp, cons, s.ev, s.heatPump));
   const batteryKwh = s.battery ? recommendedBatteryKwh(cons) : 0;
+  // In winter even a large system with a battery cannot cover the house, so the share of own
+  // power is capped (about 75 %, lower with a heat pump, which needs most of its power in winter).
+  const maxAutarky = s.heatPump ? 0.65 : 0.75;
   const fromBattery = s.battery
-    ? Math.max(0, Math.min(batteryKwh * 240, (cons - direct) * 0.8, (prod - direct) * 0.85))
+    ? Math.max(0, Math.min(batteryKwh * 240, cons * maxAutarky - direct, (prod - direct) * 0.85))
     : 0;
   const self = direct + fromBattery;
   const feed = prod - self;

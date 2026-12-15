@@ -42,5 +42,42 @@ export function buildPackages({ faces, consumptionKwh, extras, price, growth }) 
   let best = list[0];
   list.forEach((p) => { if (p.calc.gain25 > best.calc.gain25) best = p; });
   best.recommended = true;
+  list.forEach((p) => { p.note = packageNote(p, list); });
   return list;
+}
+
+const pct = (v) => `${Math.round(v * 100)} %`;
+
+/**
+ * One short sentence per package, so the customer understands why the packages differ:
+ * what extra modules or a battery actually add, compared with the next smaller package.
+ */
+function packageNote(p, list) {
+  const c = p.calc;
+  const perEuro = (x) => (x.calc.invest ? x.calc.gain25 / x.calc.invest : 0);
+  const bestPerEuro = list.reduce((a, b) => (perEuro(b) > perEuro(a) ? b : a), list[0]);
+  if (p.id === 'kompakt') {
+    if (bestPerEuro === p && !p.recommended) return 'Kleinste Investition mit dem besten Vorteil pro Euro.';
+    return `Kleinste Investition. Deckt etwa ${pct(c.autarky)} deines Stroms.`;
+  }
+  if (p.id === 'solar') {
+    const small = list.find((x) => x.id === 'kompakt');
+    if (small) {
+      const addKwh = p.kwh - small.kwh;
+      const addSelf = c.selfKwh - small.calc.selfKwh;
+      const feedShare = addKwh > 0 ? 1 - addSelf / addKwh : 0;
+      if (feedShare > 0.6) {
+        return p.recommended
+          ? 'Die zusätzlichen Module speisen vor allem ein und rechnen sich trotzdem: größter Vorteil nach 25 Jahren.'
+          : c.gain25 > small.calc.gain25 * 1.1
+            ? 'Die zusätzlichen Module speisen vor allem ein, bringen aber trotzdem mehr als Kompakt.'
+            : 'Die zusätzlichen Module bringen vor allem Einspeisung, daher kaum mehr Vorteil.';
+      }
+    }
+    return `Nutzt dein ganzes Dach. Deckt etwa ${pct(c.autarky)} deines Stroms.`;
+  }
+  const noBat = list.find((x) => x.id === 'solar');
+  const gain = noBat ? c.autarky - noBat.calc.autarky : 0;
+  const lift = `Der Speicher hebt deinen Anteil an eigenem Strom auf etwa ${pct(c.autarky)}${gain > 0.05 ? ` (+${Math.round(gain * 100)} Punkte)` : ''}`;
+  return p.recommended ? `${lift}.` : `${lift}. Rechnet sich etwas langsamer, bringt aber mehr Unabhängigkeit.`;
 }

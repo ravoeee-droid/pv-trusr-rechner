@@ -288,6 +288,7 @@
 .pv-pkg .badge { position: absolute; top: -11px; left: 22px; background: var(--sun); color: #1a0f00; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 99px; }
 .pv-pkg .nm { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .pv-pkg .ds { color: var(--muted); font-size: 14px; }
+.pv-pkg .nt { font-size: 13px; line-height: 1.4; color: var(--text, inherit); opacity: 0.85; background: rgba(255, 255, 255, 0.05); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
 .pv-pkg .yr { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; margin: 14px 0 10px; line-height: 1; }
 .pv-pkg .yr small { font-size: 15px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
 .pv-pkg .rows { display: flex; flex-direction: column; }

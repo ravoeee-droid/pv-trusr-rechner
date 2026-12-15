@@ -103,7 +103,7 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
     ['Einspeisevergütung', `${fmt.one(ASSUMPTIONS.feedIn * 100)} ct/kWh bis 10 kWp, ${fmt.one(ASSUMPTIONS.feedInAbove10 * 100)} ct darüber, 25 Jahre gleich`],
     ['Betriebskosten', `${fmt.int(ASSUMPTIONS.opexShare * 100)} % der Investition pro Jahr`],
     ['Leistungsverlust der Module', `${fmt.one(ASSUMPTIONS.degradation * 100)} % pro Jahr`],
-    ['Eigenverbrauch ohne Speicher', 'etwa ein Drittel des Verbrauchs, mehr mit Wärmepumpe und E-Auto'],
+    ['Eigenverbrauch ohne Speicher', 'je nach Anlagengröße etwa 20 bis 40 % des Verbrauchs, mehr mit E-Auto und Wärmepumpe'],
     ['CO₂ im Strommix', `${fmt.int(ASSUMPTIONS.co2PerKwh * 1000)} g pro kWh`],
   ];
 
@@ -132,7 +132,7 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
 
       <section className="pv-sec">
         <h2>Wähle dein Paket.</h2>
-        <p>Alle Pakete sind für dein eingezeichnetes Dach gerechnet. Die Empfehlung ist das Paket mit dem größten Vorteil nach 25 Jahren.</p>
+        <p>Alle Pakete sind für dein Dach gerechnet. Die Empfehlung ist das Paket mit dem größten Vorteil nach 25 Jahren.</p>
         <div className="pv-sec-body pv-pkgs" role="radiogroup" aria-label="Pakete">
           {packages.map((p) => (
             <button
@@ -146,6 +146,7 @@ export default function StepResult({ data, faces, auto, packages, selectedId, on
               {p.recommended && <span className="badge">Empfehlung</span>}
               <span className="nm">{p.name}</span>
               <span className="ds">{p.desc}</span>
+              {p.note && <span className="nt">{p.note}</span>}
               <span className="yr">{fmt.eur(p.calc.year1)}<small> im 1. Jahr</small></span>
               <span className="rows">
                 <span><span>Anlage</span><b>{p.count} Module · {fmt.one(p.kwp)} kWp</b></span>
